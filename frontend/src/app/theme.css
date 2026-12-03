@@ -1,0 +1,67 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ec-canvas: #0f131d;
+  --ec-surface: #171b26;
+  --ec-surface-raised: #1c1f2a;
+  --ec-surface-inset: #0a0e18;
+  --ec-border: #26334d;
+  --ec-border-strong: #908fa0;
+  --ec-text: #dfe2f1;
+  --ec-text-muted: #c7c4d7;
+  --ec-text-subtle: #a7b6cc;
+  --ec-primary: #8083ff;
+  --ec-primary-strong: #c0c1ff;
+  --ec-primary-ink: #0d0096;
+  --ec-info: #c0c1ff;
+  --ec-info-surface: #262a35;
+  --ec-success: #4edea3;
+  --ec-success-surface: #10352f;
+  --ec-danger: #ffb4ab;
+  --ec-danger-surface: #421e28;
+  --ec-warning: #fbc56a;
+  --ec-warning-surface: #382a16;
+  --ec-focus: #c0c1ff;
+  --ec-series: #8083ff;
+  --ec-series-secondary: #4edea3;
+  --route-rail: #171b26;
+  --route-ink: #dfe2f1;
+  --route-muted: #c7c4d7;
+  --route-rule: #26334d;
+}
+
+:root[data-theme="dark"] .workspace-chrome {
+  --route-rail: var(--ec-surface);
+  --route-hover: var(--ec-info-surface);
+}
+
+:root[data-theme="dark"] .workspace-chrome .authenticated-user {
+  background: var(--ec-canvas);
+}
+
+.session-shell .theme-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  min-height: 0;
+  margin-bottom: 24px;
+}
+
+.theme-settings :is(h2, p) {
+  margin: 0;
+}
+
+.theme-settings p {
+  margin-top: 4px;
+}
+
+.theme-settings .field {
+  flex: 0 1 12rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.theme-settings .field select {
+  appearance: auto;
+}

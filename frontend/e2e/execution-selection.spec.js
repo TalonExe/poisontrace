@@ -1,10 +1,10 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./verification-test.js";
 
 test("offline MCP entry needs no saved configuration and shares one execution selection", async ({
   page,
 }) => {
   await page.addInitScript(() =>
-    localStorage.setItem("poisontrace.synthetic.sessions", "[]"),
+    localStorage.setItem("poisontrace.account.analyst:researcher.poisontrace.synthetic.sessions", "[]"),
   );
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
@@ -90,8 +90,8 @@ async function fixture(page) {
   const requests = [];
   await page.addInitScript(
     (configs) => {
-      if (localStorage.getItem("poisontrace.synthetic.sessions") === null)
-        localStorage.setItem("poisontrace.synthetic.sessions", JSON.stringify(configs));
+      if (localStorage.getItem("poisontrace.account.analyst:researcher.poisontrace.synthetic.sessions") === null)
+        localStorage.setItem("poisontrace.account.analyst:researcher.poisontrace.synthetic.sessions", JSON.stringify(configs));
     },
     configurations,
   );
@@ -218,7 +218,7 @@ for (const single of [false, true]) {
     expect(
       JSON.parse(
         await page.evaluate(() =>
-          localStorage.getItem("poisontrace.synthetic.sessions"),
+          localStorage.getItem("poisontrace.account.analyst:researcher.poisontrace.synthetic.sessions"),
         ),
       ),
     ).toEqual(configurations);
@@ -259,16 +259,13 @@ test("saved group rerun pins model and accepts only a current matching credentia
   });
 });
 
-test("opening an existing configuration selects its model and reference once", async ({
+test("selecting an existing configuration restores its model and reference after reload", async ({
   page,
 }) => {
   await fixture(page);
-  await page.goto("/sessions");
-  await page
-    .locator(".session-row")
-    .filter({ hasText: "Legacy OpenAI" })
-    .getByRole("button", { name: "Open", exact: true })
-    .click();
+  await page.goto("/dashboard/single");
+  await page.getByRole("combobox", { name: "Execution model and credential", exact: true })
+    .selectOption("config:legacy-o-8");
   await expect(
     page.getByRole("combobox", {
       name: "Execution model and credential",
@@ -287,7 +284,7 @@ test("opening an existing configuration selects its model and reference once", a
   ).toHaveValue("config:legacy-o-8");
 });
 
-test("configuration editing and credential save/revoke retain legacy records", async ({
+test("saving and revoking a provider key retains legacy configuration records", async ({
   page,
 }) => {
   await fixture(page);
@@ -329,52 +326,20 @@ test("configuration editing and credential save/revoke retain legacy records", a
     await route.fulfill({ json: { credential_id: "new-ref", revoked: true } });
   });
   await page.goto("/sessions");
-  const row = () =>
-    page.locator(".session-row").filter({ hasText: "Legacy Gemini" });
-  await row().getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("article", { name: "Google Gemini" }).getByRole("button", { name: "Add key" }).click();
   await page
-    .getByRole("textbox", { name: "Credential label", exact: true })
+    .getByRole("textbox", { name: "Key label", exact: true })
     .fill("New synthetic reference");
   await page.getByLabel("API key", { exact: true }).fill("synthetic-only-key");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Credential saved");
-  await page
-    .getByRole("button", { name: "Save configuration", exact: true })
-    .click();
-  await page.reload();
-  await row().getByRole("button", { name: "Open", exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "Execution selection" }),
-  ).toContainText("New synthetic reference");
-  await page
-    .getByRole("button", { name: "Configurations", exact: true })
-    .click();
-  await row().getByRole("button", { name: "Edit", exact: true }).click();
-  await page
-    .locator(".credential-row")
-    .filter({ hasText: "New synthetic reference" })
-    .getByRole("button", { name: "Revoke", exact: true })
-    .click();
-  await expect(page.getByRole("status")).toContainText("Credential revoked");
-  await page
-    .getByRole("button", { name: "Save configuration", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Save API key", exact: true }).click();
+  await expect(page.getByText("API key added.")).toBeVisible();
+  await page.getByRole("button", { name: "Revoke New synthetic reference" }).click();
+  await page.getByRole("dialog", { name: "Revoke New synthetic reference?" }).getByRole("button", { name: "Revoke API key" }).click();
+  await expect(page.getByText("API key revoked.")).toBeVisible();
   const records = JSON.parse(
     await page.evaluate(() =>
-      localStorage.getItem("poisontrace.synthetic.sessions"),
+      localStorage.getItem("poisontrace.account.analyst:researcher.poisontrace.synthetic.sessions"),
     ),
   );
-  expect(records.find((c) => c.id === "legacy-g-7")).toMatchObject({
-    scenario: "preserved-old-value",
-    model: "gemini",
-    credentialId: "",
-  });
-  expect(records.find((c) => c.id === "legacy-o-8")).toEqual(configurations[1]);
-  await row().getByRole("button", { name: "Open", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Run matched group", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("region", { name: "Execution selection" }),
-  ).toContainText("Matching gemini credential required");
+  expect(records).toEqual(configurations);
 });

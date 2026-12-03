@@ -11,6 +11,7 @@ import { Outlet } from "@tanstack/react-router";
 
 export const routes = Object.freeze({
   login: "/login",
+  activity: "/activity",
   dashboard: "/dashboard",
   researchCases: "/research-cases",
   single: "/dashboard/single",
@@ -21,6 +22,7 @@ export const routes = Object.freeze({
   resultGroups: "/results/groups",
   resultCampaigns: "/results/campaigns",
   sessions: "/sessions",
+  settings: "/settings",
   scenarios: "/scenarios",
   scenarioNew: "/scenarios/new",
   admin: "/admin",
@@ -33,6 +35,8 @@ export function normalizePath(pathname = "/") {
   if (/^\/scenarios\/[^/]+$/.test(path)) return path;
   if (/^\/results\/runs\/[1-9]\d*$/.test(path)) return path;
   if (/^\/results\/groups\/[^/]+$/.test(path)) return path;
+  if (/^\/results\/groups\/batch-jobs\/[^/]+$/.test(path)) return path;
+  if (/^\/results\/groups\/batches\/[^/]+(?:\/cases\/[1-9]\d*(?:\/attempts\/[1-9]\d*)?)?$/.test(path)) return path;
   if (/^\/results\/campaigns\/[^/]+$/.test(path)) return path;
   return routes.login;
 }
@@ -44,7 +48,7 @@ export function createRouter({
 } = {}) {
   function RouteContent() {
     // Parameter-only navigation must refresh the selected persisted record too.
-    useRouterState({ select: (state) => state.location.pathname });
+    useRouterState({ select: (state) => state.location.href });
     return renderRoute?.() || null;
   }
   const rootRoute = createRootRoute({
@@ -57,6 +61,10 @@ export function createRouter({
     "/results/runs/$runId",
     "/results/campaigns/$campaignId",
     "/results/groups/$groupId",
+    "/results/groups/batch-jobs/$batchId",
+    "/results/groups/batches/$batchId",
+    "/results/groups/batches/$batchId/cases/$caseIndex",
+    "/results/groups/batches/$batchId/cases/$caseIndex/attempts/$attemptIndex",
   ];
   const routeTree = rootRoute.addChildren(
     routePaths.map((path) =>
@@ -76,12 +84,15 @@ export function createRouter({
 
   return {
     current: () => normalizePath(tanStackRouter.state.location.pathname),
+    search: () => tanStackRouter.state.location.searchStr,
     navigate(path, { replace = false } = {}) {
       const next = normalizePath(path);
+      const query = path.indexOf("?");
       return ready.then(() => {
         const location = tanStackRouter.buildLocation({ to: next });
-        if (replace) history.replace(location.href);
-        else history.push(location.href);
+        const href = location.pathname + (query === -1 ? "" : path.slice(query));
+        if (replace) history.replace(href);
+        else history.push(href);
         return tanStackRouter.load();
       });
     },

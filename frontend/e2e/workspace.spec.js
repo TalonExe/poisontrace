@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./verification-test.js";
 
 test.beforeEach(async ({ page }) => {
   let authenticated = false;
@@ -24,31 +24,18 @@ test.beforeEach(async ({ page }) => {
 
 async function signIn(page) {
   await page.getByLabel("Username").fill("analyst");
-  await page.getByLabel("Local passcode").fill("synthetic-only");
+  await page.getByLabel("Passcode").fill("synthetic-only");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/activity$/);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Configurations" }),
+    page.getByRole("heading", { name: "Settings" }),
   ).toBeVisible();
 }
 
 test("login accepts the synthetic demo account", async ({ page }) => {
   await signIn(page);
-  await expect(page.getByText("Authentication alert study")).toBeVisible();
-});
-
-test("session workspace creates a session and selects a provider", async ({
-  page,
-}) => {
-  await signIn(page);
-  await page.getByRole("button", { name: /New configuration/ }).click();
-  await page.getByLabel("Configuration name").fill("OpenAI browser study");
-  const openAiOption = page.getByRole("button", {
-    name: /OpenAI API LLM gpt-5-mini/,
-  });
-  await openAiOption.click();
-  await expect(openAiOption).toHaveClass(/active/);
-  await page.getByRole("button", { name: /Save configuration/ }).click();
-  await expect(page.getByText("OpenAI browser study")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Model provider API keys" })).toBeVisible();
 });
 
 test("sidebar navigates to scenarios and back to sessions", async ({
@@ -58,17 +45,17 @@ test("sidebar navigates to scenarios and back to sessions", async ({
   await page.locator(".workspace-navigation summary").click();
   await page.getByRole("button", { name: "Metadata scenarios (YAML)", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Scenario library" }),
+    page.getByRole("heading", { name: "Metadata scenarios (YAML)" }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Configurations", exact: true })
+    .getByRole("button", { name: "Settings", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Configurations" }),
+    page.getByRole("heading", { name: "Settings" }),
   ).toBeVisible();
 });
 
-test("credential selector displays masked references without plaintext secrets", async ({
+test("provider cards display masked references without plaintext secrets", async ({
   page,
 }) => {
   await page.route("**/api/credentials", async (route) =>
@@ -84,14 +71,44 @@ test("credential selector displays masked references without plaintext secrets",
     }),
   );
   await signIn(page);
-  await page.getByRole("button", { name: /Edit/ }).first().click();
-  await expect(
-    page.locator(".credential-row").getByText("Research · ••••1234"),
-  ).toBeVisible();
-  const credentialSelect = page
-    .locator("select")
-    .filter({ hasText: "Research" });
-  await credentialSelect.selectOption("cred-1");
-  await expect(credentialSelect).toHaveValue("cred-1");
+  const keyCard = page.getByRole("article", { name: "Google Gemini" })
+    .getByRole("listitem").filter({ hasText: "Research" });
+  await expect(keyCard.getByText("••••1234", { exact: true })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("synthetic-only");
+});
+
+test("Settings follows the system theme and remembers explicit choices", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await signIn(page);
+  const theme = page.getByRole("combobox", { name: "Theme" });
+  const canvas = page.locator("body");
+  const dark = "rgb(15, 19, 29)";
+  const light = "rgb(245, 247, 253)";
+
+  await expect(theme).toHaveValue("system");
+  await expect(canvas).toHaveCSS("background-color", light);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(canvas).toHaveCSS("background-color", dark);
+
+  await theme.selectOption("light");
+  await expect(canvas).toHaveCSS("background-color", light);
+  await page.reload();
+  await expect(theme).toHaveValue("light");
+  await expect(canvas).toHaveCSS("background-color", light);
+
+  await page.emulateMedia({ colorScheme: "light" });
+  await theme.selectOption("dark");
+  await expect(canvas).toHaveCSS("background-color", dark);
+  await page.getByRole("button", { name: "Results", exact: true }).click();
+  await expect(canvas).toHaveCSS("background-color", dark);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(theme).toHaveValue("dark");
+  await page.screenshot({ path: test.info().outputPath("settings-dark-desktop.png") });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(theme).toBeVisible();
+  expect(await page.locator("html").evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: test.info().outputPath("settings-dark-mobile.png") });
+  await theme.selectOption("system");
+  await expect(canvas).toHaveCSS("background-color", light);
 });

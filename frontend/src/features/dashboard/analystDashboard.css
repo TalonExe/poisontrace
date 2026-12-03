@@ -1,0 +1,237 @@
+.activity-heading {
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.activity-controls,
+.activity-period-mode,
+.activity-period-nav,
+.activity-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.activity-controls {
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  margin-bottom: 16px;
+  border-block: 1px solid var(--ec-border);
+}
+
+.activity-controls button {
+  padding: 6px 12px;
+  border: 1px solid var(--ec-border, #c8d0c2);
+  border-radius: 4px;
+  background: var(--ec-surface, #f8faf5);
+}
+
+.activity-controls button[aria-pressed="true"] {
+  background: var(--ec-info-surface);
+  color: var(--ec-info);
+  border-color: var(--ec-series);
+  font-weight: 650;
+}
+
+.activity-controls button:disabled {
+  opacity: .5;
+}
+
+.activity-period-nav > span {
+  text-align: center;
+  min-width: 145px;
+}
+
+.activity-controls small {
+  display: block;
+}
+
+.activity-totals,
+.activity-charts {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.activity-totals {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.activity-totals .card {
+  grid-column: span 3;
+  padding: 16px;
+  min-height: 0;
+}
+
+.activity-totals :is(h2, p) { margin-bottom: 0; }
+
+.activity-charts {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.activity-totals h2,
+.activity-totals p,
+.activity-chart p {
+  font-size: .875rem;
+}
+
+.activity-totals strong {
+  display: block;
+  font-size: 1.9rem;
+  font-family: var(--ec-mono);
+}
+
+.activity-charts > .activity-chart { grid-column: span 6; }
+
+.activity-charts > :first-child {
+  grid-column: 1 / -1;
+}
+
+.activity-chart h2 {
+  margin-bottom: 4px;
+}
+.activity-charts .activity-chart { min-height: 0; }
+
+.activity-empty {
+  padding: 12px;
+  margin: 14px 0 0;
+  border-radius: 8px;
+  background: var(--ec-surface-inset);
+}
+
+.activity-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .875rem;
+}
+
+.activity-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.activity-plot {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.activity-column {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: .8rem;
+}
+
+.activity-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  height: 150px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--ec-border, #c8d0c2);
+  background: repeating-linear-gradient(to top, transparent 0 29px, var(--ec-border) 29px 30px);
+}
+
+.activity-stack button {
+  width: min(85%, 54px);
+  min-height: 14px;
+  padding: 0;
+  border: 0;
+  color: white;
+  font-size: .75rem;
+  line-height: 1;
+}
+
+.activity-completed,
+.activity-provider i {
+  background: var(--ec-series);
+}
+
+.activity-rerun {
+  background: var(--ec-series-secondary);
+}
+
+.activity-provider {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 0;
+  background: transparent;
+  text-align: left;
+}
+
+.activity-provider > span:nth-child(2) {
+  background: var(--ec-surface-inset);
+  border-radius: 3px;
+}
+
+.activity-provider i {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.activity-note {
+  margin-top: 14px;
+}
+
+.activity-attempts-plot {
+  height: clamp(190px, 25vw, 320px);
+  margin-top: 12px;
+}
+
+.activity-attempt-point {
+  cursor: pointer;
+}
+
+.activity-attempt-point:hover {
+  stroke: var(--ec-text);
+  stroke-width: 2px;
+}
+
+.activity-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-results a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--ec-border);
+  border-radius: 4px;
+  color: var(--ec-primary);
+  font-size: .875rem;
+  text-decoration: underline;
+}
+
+@media (min-width: 1440px) {
+  .activity-totals, .activity-charts { gap: 16px; }
+}
+
+@media (width < 1024px) {
+  .activity-totals .card { grid-column: span 6; }
+  .activity-charts > .activity-chart { grid-column: 1 / -1; }
+}
+
+@media (min-width: 360px) and (max-width: 650px) {
+  .activity-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-results a { height: 100%; line-height: 1.35; }
+}
+
+.activity-attempts-plot .recharts-cartesian-axis-tick-value {
+  font-family: var(--ec-mono);
+}

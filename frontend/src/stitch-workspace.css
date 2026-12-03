@@ -1,0 +1,1007 @@
+@media (min-width: 1024px) {
+  .app-shell:is(.stitch-experiment, .stitch-results):has(.workspace-chrome) {
+    padding: 68px 16px 36px;
+  }
+
+  :is(.stitch-experiment, .stitch-results) .workspace-chrome .authenticated-user {
+    min-height: 56px;
+    padding-inline: 16px;
+  }
+}
+
+:is(.stitch-experiment, .stitch-results) {
+  --stitch-tile: #eef2ff;
+  --stitch-tint: #e5edfc;
+  --stitch-border: #d6e4ff;
+  --stitch-muted: #464555;
+  --stitch-text: #0b1c30;
+  font-size: 14px;
+}
+
+[data-theme="dark"] :is(.stitch-experiment, .stitch-results) {
+  --stitch-tile: var(--ec-surface-raised);
+  --stitch-tint: var(--ec-info-surface);
+  --stitch-border: var(--ec-border);
+  --stitch-muted: var(--ec-text-muted);
+  --stitch-text: var(--ec-text);
+}
+
+:is(.stitch-experiment, .stitch-results) :is(h1, h2, h3) {
+  color: var(--stitch-text);
+  letter-spacing: -0.015em;
+}
+
+:is(.stitch-experiment, .stitch-results) .welcome {
+  align-items: center;
+  margin: 0 0 12px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--stitch-border);
+}
+
+:is(.stitch-experiment, .stitch-results) .welcome h1 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+:is(.stitch-experiment, .stitch-results) :is(.card, .campaign-history-panel, .campaign-breakdown-panel) {
+  min-width: 0;
+  border-color: var(--stitch-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(27 47 91 / 6%);
+}
+
+:is(.stitch-experiment, .stitch-results) .card h2 {
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.stitch-experiment .stitch-mode {
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 6px;
+  border: 1px solid var(--stitch-border);
+  border-radius: 8px;
+  background: var(--ec-surface);
+  box-shadow: 0 1px 2px rgb(27 47 91 / 6%);
+}
+
+:is(.stitch-mode, .stitch-results-nav) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 4px;
+  padding: 7px 12px;
+  color: var(--stitch-muted);
+}
+
+:is(.stitch-mode, .stitch-results-nav) button.active {
+  background: var(--ec-primary) !important;
+  color: var(--ec-primary-ink) !important;
+  border-bottom: 0 !important;
+}
+
+.stitch-mode button small {
+  background: var(--stitch-tint);
+  color: var(--stitch-muted);
+  border-radius: 2px;
+  padding: 2px 6px;
+  font: 11px/1.5 var(--ec-mono);
+}
+
+.stitch-mode button.active small {
+  background: color-mix(in srgb, var(--ec-primary-ink) 20%, transparent);
+  color: inherit;
+}
+
+.stitch-mode p {
+  flex: 1 1 240px;
+  color: var(--stitch-muted);
+  font-size: 12px;
+  margin: 0;
+  padding: 3px 8px;
+}
+
+.stitch-experiment :is(.dashboard-setup, .group-launcher) {
+  grid-template-columns: minmax(0, 2fr) minmax(256px, 0.98fr);
+  gap: 16px;
+}
+
+.stitch-experiment .experiment-panel {
+  padding: 16px;
+  gap: 12px;
+}
+
+.stitch-experiment .experiment-panel > h2,
+.stitch-experiment .experiment-summary-title {
+  padding-bottom: 7px;
+  border-bottom-color: var(--stitch-border);
+}
+
+.stitch-experiment .experiment-panel p {
+  color: var(--stitch-muted);
+  font-size: 12px;
+}
+
+.stitch-experiment .field select,
+.stitch-experiment .field input[type="number"] {
+  padding-block: 6px;
+  min-height: 32px;
+}
+
+.stitch-case-grid,
+.stitch-runtime-grid,
+.stitch-condition-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stitch-condition-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+:is(.stitch-case-grid, .stitch-runtime-grid, .stitch-condition-grid) > * {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--stitch-tile);
+  color: var(--stitch-text);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+:is(.stitch-case-grid, .stitch-runtime-grid, .stitch-condition-grid) > button[aria-pressed="true"] {
+  border-color: var(--condition-ink, var(--ec-primary));
+  box-shadow: inset 0 0 0 1px var(--condition-ink, var(--ec-primary));
+}
+
+:is(.stitch-case-grid, .stitch-runtime-grid, .stitch-condition-grid) > button:hover:not(:disabled) {
+  background: var(--stitch-tint);
+}
+
+.stitch-case-title {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.stitch-case-title svg {
+  color: var(--ec-primary);
+  flex: none;
+  margin-top: 3px;
+}
+
+:is(.stitch-case-grid, .stitch-runtime-grid) strong {
+  display: block;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.stitch-case-title small,
+.stitch-case-support {
+  font: 11px/1.5 var(--ec-mono);
+}
+
+.stitch-case-category {
+  font-size: 12px;
+  text-transform: capitalize;
+  color: var(--stitch-muted);
+}
+
+.stitch-case-support {
+  margin-top: auto;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--ec-success-surface);
+  color: var(--ec-success);
+}
+
+:is(.stitch-runtime-grid, .stitch-condition-grid) > * > span:not(.experiment-condition-badge) {
+  font-size: 12px;
+  color: var(--stitch-muted);
+}
+
+.stitch-runtime-grid > * {
+  min-height: 100px;
+}
+
+.stitch-condition-grid > button {
+  min-height: 112px;
+  border-top: 2px solid var(--condition-ink);
+}
+
+.stitch-experiment .condition-schedule {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0;
+  border: 0;
+}
+
+.stitch-experiment .condition-schedule label {
+  background: var(--stitch-tile);
+  border-top: 2px solid var(--condition-ink);
+}
+
+.stitch-experiment .execution-selection {
+  display: grid;
+  gap: 10px;
+}
+
+.stitch-experiment .execution-selection p {
+  margin: 0;
+}
+
+.stitch-credential-state,
+.stitch-preview {
+  background: var(--stitch-tint);
+  border: 1px solid var(--stitch-border);
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+.stitch-preview div,
+.stitch-preview button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.stitch-preview div {
+  justify-content: space-between;
+}
+
+.stitch-preview p {
+  margin: 6px 0 0;
+}
+
+.stitch-experiment :is(.run-specification, .group-specification) {
+  padding: 16px;
+  top: 68px;
+  overflow-wrap: anywhere;
+}
+
+.stitch-experiment :is(.specification-list, .group-specification dl) {
+  margin: 12px 0;
+  padding: 0 12px;
+  background: var(--stitch-tile);
+  border-radius: 4px;
+}
+
+.stitch-experiment .group-specification dl {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stitch-experiment .specification-list > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 8px 0;
+  border-top-color: var(--stitch-border);
+}
+
+.stitch-experiment .specification-list > div:first-child,
+.stitch-experiment .group-specification dt:first-child {
+  border-top: 0;
+}
+
+.stitch-experiment .group-specification dt {
+  padding: 8px 0 2px;
+  border-top-color: var(--stitch-border);
+}
+
+.stitch-experiment .group-specification dd {
+  padding: 0 0 8px;
+  border-top: 0;
+}
+
+.stitch-experiment :is(.specification-list, .group-specification) dt,
+.stitch-experiment .experiment-planned-runs span:first-child {
+  font: 600 11px/1.4 var(--ec-sans, Inter, sans-serif);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stitch-experiment :is(.specification-list, .group-specification) dd {
+  font: 12px/1.5 var(--ec-mono);
+}
+
+.stitch-readiness {
+  margin-inline-start: auto;
+  padding: 3px 7px;
+  border-radius: 4px;
+  font: 600 11px/1.35 var(--ec-mono);
+  color: var(--ec-info);
+  background: var(--ec-info-surface);
+}
+
+.stitch-readiness[data-ready="true"] {
+  background: var(--ec-success-surface);
+  color: var(--ec-success);
+}
+
+.stitch-experiment .experiment-planned-runs {
+  background: var(--stitch-tile);
+}
+
+.stitch-sample {
+  margin-top: 8px;
+}
+
+.stitch-sample button {
+  width: 100%;
+  background: var(--stitch-tile);
+  color: var(--ec-info);
+}
+
+.stitch-sample p {
+  margin: 8px 0 0;
+  color: var(--stitch-muted);
+  font-size: 12px;
+}
+
+.stitch-results .stitch-arrival {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  background: var(--stitch-tile);
+  font: 11px/1.5 var(--ec-mono);
+}
+
+.stitch-arrival p {
+  margin: 0;
+}
+
+.stitch-arrival-label,
+.stitch-reopen-plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ec-info);
+}
+
+.stitch-arrival > strong {
+  background: var(--stitch-tint);
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+
+.stitch-results .stitch-results-nav {
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-color: var(--stitch-border);
+}
+
+.stitch-results .stitch-results-nav button {
+  min-height: 44px;
+}
+
+.stitch-results :is(.group-results, .results-grid, .campaign-workspace) {
+  grid-template-columns: minmax(220px, 32.25%) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.stitch-results .results-history {
+  padding: 0;
+}
+
+.stitch-results .card.stitch-batch-results {
+  margin-block-end: 12px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+
+.stitch-results .stitch-batch-results a {
+  color: var(--ec-primary-strong);
+  text-decoration: underline;
+}
+
+.stitch-results .stitch-batch-results ul,
+.stitch-results .stitch-batch-results ol {
+  padding-inline-start: 20px;
+}
+
+.stitch-results .stitch-batch-results .group-condition-cards {
+  margin-inline: -16px;
+}
+
+.stitch-results .results-history-heading {
+  padding: 12px;
+}
+
+.stitch-results .card-head .results-history-heading {
+  padding: 0;
+}
+
+.stitch-group-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 12px;
+  border: 1px solid var(--stitch-border);
+  background: var(--stitch-tile);
+  border-radius: 4px;
+  padding-inline: 8px;
+}
+
+.stitch-group-search input {
+  min-width: 0;
+  width: 100%;
+  min-height: 32px;
+  background: transparent;
+  border: none;
+  color: var(--stitch-text);
+  font: inherit;
+}
+
+.stitch-results .group-results .run-list {
+  max-height: none;
+}
+
+.stitch-history-record {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+
+.stitch-history-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stitch-history-record .stitch-history-meta {
+  justify-content: space-between;
+}
+
+.stitch-history-record > strong {
+  font-size: 16px;
+}
+
+.stitch-history-record > small {
+  font: 11px/1.5 var(--ec-mono);
+}
+
+.stitch-results .group-dashboard-status,
+.stitch-group-kind {
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 650;
+}
+
+.stitch-group-kind {
+  background: var(--ec-primary);
+  color: var(--ec-primary-ink);
+}
+
+.stitch-results .group-dashboard-status[data-status="failed"] {
+  background: var(--ec-danger-surface);
+  color: var(--ec-danger);
+}
+
+.stitch-results .group-dashboard-status[data-status="interrupted"] {
+  background: var(--ec-warning-surface);
+  color: var(--ec-warning);
+}
+
+.stitch-results .result-header {
+  padding: 16px;
+  background: var(--ec-surface);
+}
+
+.stitch-results .result-header h2 {
+  font-size: 20px;
+  margin: 8px 0 12px;
+}
+
+.stitch-results .result-header p {
+  margin-top: 8px;
+  font: 11px/1.6 var(--ec-mono);
+}
+
+.stitch-group-header > div {
+  width: 100%;
+}
+
+.stitch-group-metrics,
+.stitch-ledger dl {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding-top: 12px;
+  border-top: 1px solid var(--stitch-border);
+}
+
+.stitch-group-metrics > div,
+.stitch-ledger dl > div {
+  min-width: 0;
+  background: var(--stitch-tile);
+  border: 1px solid var(--stitch-border);
+  border-radius: 4px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+
+.stitch-group-metrics span,
+.stitch-ledger dt {
+  display: block;
+  color: var(--stitch-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.stitch-group-metrics strong,
+.stitch-ledger dd {
+  display: block;
+  margin: 4px 0 0;
+  font: 650 16px/1.35 var(--ec-mono);
+}
+
+.stitch-group-metrics small {
+  display: block;
+  font: 11px/1.5 var(--ec-mono);
+  color: var(--stitch-muted);
+}
+
+.stitch-results .condition-comparison,
+.stitch-results .group-retained-card {
+  padding: 0;
+}
+
+.stitch-results .condition-comparison > h2,
+.stitch-results .group-retained-card > .card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--stitch-border);
+  border-radius: 8px 8px 0 0;
+  background: var(--stitch-tile);
+}
+
+.stitch-results .condition-comparison > h2 svg {
+  color: var(--ec-primary);
+  flex: none;
+}
+
+.stitch-results .group-condition-cards {
+  margin: 0;
+  gap: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stitch-results .condition-comparison .group-condition-card {
+  border: 0;
+  border-inline-end: 1px solid var(--stitch-border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px;
+  align-content: start;
+}
+
+.stitch-results .condition-comparison .group-condition-card[aria-pressed="true"] {
+  box-shadow: inset 0 3px var(--condition-ink);
+}
+
+.stitch-results .condition-comparison .group-condition-card:last-child {
+  border-inline-end: 0;
+}
+
+.stitch-results .condition-comparison .group-condition-card[data-condition="poisoned"]:not([aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--ec-danger-surface) 22%, var(--ec-surface));
+}
+
+.stitch-results .group-condition-card > span {
+  font: 11px/1.5 var(--ec-mono);
+}
+
+.stitch-results .group-condition-card dl {
+  margin: 4px 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  background: var(--stitch-tile);
+  border-radius: 4px;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+
+.stitch-results .group-condition-card dt {
+  font-size: 10px;
+  color: var(--stitch-muted);
+  text-transform: uppercase;
+}
+
+.stitch-results .group-condition-card dd {
+  margin: 2px 0 0;
+  font: 11px/1.5 var(--ec-mono);
+}
+
+.stitch-results .stitch-ledger {
+  padding: 12px;
+}
+
+.stitch-results .stitch-ledger h2 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.stitch-ledger dl {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 8px 0 0;
+  border: 0;
+  padding: 0;
+  text-align: center;
+}
+
+.stitch-ledger dl > div {
+  padding: 8px 4px;
+}
+
+.stitch-results .retained-attempts-table th {
+  background: var(--stitch-tile);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stitch-results .group-retained-card .retained-attempts-pagination,
+.stitch-results .group-retained-card > p {
+  padding-inline: 12px;
+}
+
+.stitch-results .stitch-overview {
+  display: grid;
+  gap: 12px;
+}
+
+.stitch-results .stitch-overview > :is(p, details) {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--stitch-border);
+  border-radius: 8px;
+  background: var(--ec-surface);
+}
+
+.stitch-results :is(.campaign-history-panel, .campaign-breakdown-panel) {
+  background: var(--ec-surface);
+  border: 1px solid var(--stitch-border);
+}
+
+@media (max-width: 1200px) {
+  .stitch-ledger dl {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (width < 1024px) {
+  :is(.stitch-experiment, .stitch-results) .welcome {
+    margin-top: 12px;
+  }
+
+  .stitch-experiment :is(.dashboard-setup, .group-launcher),
+  .stitch-results :is(.group-results, .results-grid, .campaign-workspace) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .stitch-case-grid,
+  .stitch-runtime-grid,
+  .stitch-condition-grid,
+  .stitch-experiment .condition-schedule,
+  .stitch-results .group-condition-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stitch-results .condition-comparison .group-condition-card {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--stitch-border);
+  }
+
+  .stitch-group-metrics,
+  .stitch-ledger dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.stitch-experiment .stitch-mode,
+.stitch-results .stitch-results-nav {
+  width: 100%;
+  max-width: none;
+}
+
+.stitch-experiment .stitch-mode button.active small {
+  color: var(--ec-primary-ink);
+}
+
+.stitch-group-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 12px 12px;
+}
+
+.stitch-group-filters button {
+  min-height: 28px;
+  padding: 3px 5px;
+  background: var(--stitch-tile);
+  color: var(--stitch-muted);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.stitch-group-filters [data-filter="finished"] {
+  background: var(--ec-success-surface);
+  color: var(--ec-success);
+}
+
+.stitch-group-filters [data-filter="stopped"] {
+  background: var(--ec-danger-surface);
+  color: var(--ec-danger);
+}
+
+.stitch-group-filters [aria-pressed="true"] {
+  border-color: var(--ec-primary);
+}
+
+@media (width < 1024px) {
+  .stitch-results .group-condition-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (1024px <= width < 1280px) {
+  .stitch-results .group-condition-cards,
+  .stitch-results .stitch-group-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.stitch-experiment .welcome .stitch-provider-label {
+  margin-top: 2px;
+  font: 11px/1.5 var(--ec-mono);
+}
+
+.stitch-case-support[data-clean-only="true"] {
+  color: var(--stitch-muted);
+  background: var(--stitch-tint);
+}
+
+.stitch-execution-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--stitch-border);
+  border-radius: 4px;
+  background: var(--stitch-tile);
+}
+
+.stitch-execution-details .field {
+  min-width: 0;
+}
+
+.stitch-execution-details :is(.field > span, .stitch-credential-state > span) {
+  display: block;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.stitch-execution-details .stitch-credential-state {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.stitch-credential-state :is(strong, small) {
+  display: block;
+  font: 12px/1.45 var(--ec-mono);
+  overflow-wrap: anywhere;
+}
+
+.stitch-credential-state strong {
+  margin-top: 6px;
+}
+
+.stitch-experiment .execution-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.stitch-experiment .run-specification .specification-intro {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.stitch-experiment .run-specification .specification-note {
+  margin: 12px 0;
+  padding: 10px;
+  font-size: 12px;
+}
+
+.stitch-results .campaign-workspace {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.stitch-results :is(.campaign-history-panel, .campaign-breakdown-panel) {
+  padding: 16px;
+}
+
+.stitch-results .campaign-empty-selection {
+  min-height: 0;
+  margin: 0;
+  color: var(--stitch-muted);
+}
+
+.stitch-results .campaign-empty-selection p {
+  margin: 6px 0 0;
+}
+
+.stitch-results .campaign-intro {
+  color: var(--stitch-muted);
+  font-size: 12px;
+}
+
+.stitch-results .campaign-entry .campaign-row[aria-pressed="true"],
+.stitch-results .scenario-picker-row[aria-pressed="true"] {
+  border-color: var(--ec-primary);
+  background: var(--stitch-tile);
+}
+
+.stitch-results :is(.stitch-ledger, .group-retained-card, .results-placeholder, .results-history) {
+  min-height: 0;
+}
+
+.stitch-results .stitch-performance-explanation .group-performance-score {
+  font-size: 24px;
+}
+
+.stitch-results .stitch-performance-explanation {
+  margin: 10px 0 14px;
+  border-block: 1px solid var(--stitch-border);
+  padding: 10px 0;
+}
+
+.stitch-results :is(.stitch-group-metrics, .stitch-ledger) [data-unavailable="true"] {
+  color: var(--stitch-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  .stitch-execution-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.run-notification[data-dismissed="true"] {
+  display: none;
+  opacity: 0;
+}
+
+.run-notification-meter {
+  position: relative;
+  margin-top: 10px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--ec-border);
+}
+
+.run-notification-meter .run-notification-progress {
+  margin: 0;
+  opacity: 0;
+}
+
+.run-notification-meter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ec-primary);
+  transform: scaleX(var(--notification-progress));
+  transform-origin: left;
+}
+
+.run-notification-countdown {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.stitch-mode, .stitch-results-nav) button,
+  :is(.stitch-case-grid, .stitch-runtime-grid, .stitch-condition-grid) > button,
+  .stitch-experiment .condition-schedule label,
+  .stitch-readiness,
+  .stitch-results :is(.recorded-run, .campaign-toggle),
+  .run-notification-badge {
+    transition: background-color 110ms ease-out, border-color 110ms ease-out, box-shadow 110ms ease-out;
+  }
+
+  .stitch-experiment :is(.experiment-panels, .stitch-case-grid, .stitch-empty-category),
+  .stitch-results > :is(.group-results, .results-grid, .stitch-overview, .campaign-workspace),
+  .stitch-results :is(.group-dashboard, .result-inspection .result-header, .selected-campaign) {
+    animation: litmus-content-in 140ms ease-out;
+  }
+
+  .stitch-results details[open]::details-content {
+    animation: litmus-content-in 140ms ease-out;
+  }
+
+  .run-notification {
+    transition: opacity 140ms ease-out, display 140ms allow-discrete;
+  }
+
+  @starting-style {
+    .run-notification[data-dismissed="false"] {
+      opacity: 0;
+    }
+  }
+
+  .run-notification-meter::after {
+    transition: transform 180ms ease-out;
+  }
+
+  .run-notification-countdown {
+    display: block;
+    height: 3px;
+    margin-top: 10px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: #475569;
+  }
+
+  .run-notification-countdown::after {
+    content: "";
+    display: block;
+    height: 100%;
+    background: white;
+    transform-origin: left;
+    animation: litmus-notification-countdown var(--notification-dismissal-delay) linear forwards;
+  }
+
+  .run-notification[data-dismissed="true"] .run-notification-countdown::after {
+    transform: scaleX(0);
+    animation: none;
+  }
+}
+
+@keyframes litmus-notification-countdown {
+  to { transform: scaleX(0); }
+}
+
+@keyframes litmus-content-in {
+  from { opacity: .88; }
+}

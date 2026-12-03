@@ -1,21 +1,28 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { RouterProvider } from "@tanstack/react-router";
 import { createAuthApi } from "../features/auth/api/authApi";
 import { createRunnerAdapter } from "../utils/webAdapter";
-import { EXECUTION_STORAGE_KEY } from "../utils/executionSelection";
 import { loadSessions } from "../utils/sessions";
+import { setWorkspaceAccount, workspaceStorage } from "../utils/workspaceStorage";
 import { createRouter, routes } from "../utils/router";
-import { LoginRoute } from "../routes/login";
-import { SessionsRoute } from "../routes/sessions/index";
+import { LoginPage } from "../pages/LoginPage";
+import { SessionWorkspace } from "../features/sessions/SessionWorkspace";
 import { ResearchCaseAuthoring } from "../features/dashboard/ResearchCaseAuthoring";
-import { DashboardRoute } from "../routes/dashboard";
-import { ResultsRoute } from "../routes/results";
-import { ScenarioLibraryRoute } from "../routes/scenarios/index";
-import { NewScenarioRoute } from "../routes/scenarios/new";
-import { ScenarioDetailRoute } from "../routes/scenarios/$scenarioId";
+import { ExperimentDashboard } from "../features/dashboard/ExperimentDashboard";
+import { AnalystDashboard } from "../features/dashboard/AnalystDashboard";
+import { RunNotification } from "../features/dashboard/RunNotification";
+import { BatchPreviewContext, useBatchReplay } from "../features/dashboard/batchPreview";
+import { ResultsPage } from "../features/results/ResultsPage";
+import { ScenarioLibrary, ScenarioEditor } from "../features/scenarios/ScenarioFeaturePages";
 import { Sidebar } from "../components/layout/Sidebar";
+import { ContentReadOnlyContext } from "../components/ContentPolicy";
 import { AdminUsers } from "../features/admin/AdminUsers";
 import { createAdminApi } from "../features/admin/api/adminApi";
+import {advanceSessionGeneration, sessionGeneration} from "../lib/http/sessionExpiry.js";
+
+const NotificationPreview = import.meta.env.DEV
+  ? lazy(() => import("../features/dashboard/NotificationPreview"))
+  : null;
 
 export function App() {
   const auth = useMemo(() => createAuthApi(), []);
@@ -27,55 +34,97 @@ export function App() {
     [],
   );
   const [user, setUser] = useState(null);
-  const [activeSession, setActiveSession] = useState(() =>
-    [routes.dashboard, routes.single, routes.metadata, routes.metadataCampaign].includes(window.location.pathname)
-      ? loadSessions(window.localStorage)[0]
-      : null,
-  );
-  const selectExecution = (selection) => {
-    window.localStorage.setItem(EXECUTION_STORAGE_KEY, selection);
+  const [activeSession, setActiveSession] = useState(null);
+  const [sessionNotice, setSessionNotice] = useState("");
+  const [runNotice, setRunNotice] = useState(null);
+  const batchPreview = useBatchReplay();
+  const acceptUser = (value) => {
+    advanceSessionGeneration();
+    setRunNotice(null);
+    batchPreview.reset();
+    setWorkspaceAccount(value);
+    setActiveSession(value && [routes.dashboard, routes.single, routes.metadata, routes.metadataCampaign].includes(window.location.pathname)
+      ? loadSessions(workspaceStorage(window.localStorage))[0] : null);
+    setUser(value);
   };
   const [checking, setChecking] = useState(true);
   const [accessError, setAccessError] = useState("");
   const [accessAttempt, setAccessAttempt] = useState(0);
 
   useEffect(() => {
+    const endSession = () => {
+      acceptUser(null);
+      setSessionNotice("Your session ended. Sign in again to continue.");
+      router.navigate(routes.login, {replace:true});
+    };
+    window.addEventListener('poisontrace-session-ended', endSession);
+    return () => window.removeEventListener('poisontrace-session-ended', endSession);
+  }, [router]);
+
+  useEffect(() => {
     setAccessError("");
     auth.getSession().then((value) => {
-      setUser(value);
+      acceptUser(value);
       setChecking(false);
       if (!value && router.current() !== routes.login)
         router.navigate(routes.login, { replace: true });
       if (value && router.current() === routes.login)
-        router.navigate(value.redirect || (value.role === "superadmin" ? routes.adminUsers : routes.sessions), { replace: true });
+        router.navigate(value.role === "superadmin" ? routes.adminUsers : routes.activity, { replace: true });
     }).catch(() => {
       setAccessError("Unable to check your session. Check that the local API is running, then retry.");
       setChecking(false);
     });
   }, [auth, router, accessAttempt]);
 
+  useEffect(() => {
+    let active = true;
+    const refreshIdentity = () => {
+      const generation = sessionGeneration();
+      auth.getSession().then((value) => {
+        if (!active || generation !== sessionGeneration()) return;
+        if (value?.id !== user?.id || value?.username !== user?.username || value?.role !== user?.role) {
+          acceptUser(value);
+          if (!value) {
+            setSessionNotice("Your session ended. Sign in again to continue.");
+            router.navigate(routes.login, { replace: true });
+          }
+        }
+      }).catch(() => {
+        if (active) setAccessError("Unable to check your session. Check that the local API is running, then retry.");
+      });
+    };
+    window.addEventListener('focus', refreshIdentity);
+    return () => { active = false; window.removeEventListener('focus', refreshIdentity); };
+  }, [auth, router, user]);
+
   const completeSignOut = () => {
-    setUser(null);
+    acceptUser(null);
+    setSessionNotice("");
     setActiveSession(null);
-    selectExecution("scripted");
     router.navigate(routes.login, { replace: true });
   };
   const signOut = async () => {
     await auth.signOut();
     completeSignOut();
   };
-  const openSession = (session) => {
-    setActiveSession(session);
-    selectExecution(`config:${session.id}`);
-    router.navigate(routes.dashboard);
-  };
   const openSessions = () => {
     setActiveSession(null);
-    router.navigate(routes.sessions);
+    router.navigate(routes.settings);
   };
   const openDashboard = (target) => router.navigate(typeof target === "string" ? target : routes.dashboard);
   const openScenarios = () => router.navigate(routes.scenarios);
   const openResults = (path = routes.resultGroups) => router.navigate(path);
+  const trackRun = (kind) => {
+    const generation = sessionGeneration();
+    const submission = {};
+    setRunNotice({ kind, submission });
+    return (job, error) => {
+      if (generation !== sessionGeneration()) return;
+      setRunNotice((current) => current?.submission === submission
+        ? (job || error ? { ...current, job, error } : null)
+        : current);
+    };
+  };
 
   routeRenderer.current = () => {
     if (accessError) return <main className="login-shell"><section className="login-panel"><h1>Connection unavailable</h1><p role="alert">{accessError}</p><button className="run-button" onClick={() => { setChecking(true); setAccessAttempt((value) => value + 1); }}>Retry connection</button></section></main>;
@@ -88,99 +137,74 @@ export function App() {
       );
     if (!user)
       return (
-        <LoginRoute
+        <LoginPage
           auth={auth}
+          notice={sessionNotice}
           onAuthenticated={(session) => {
-            setUser(session);
-            router.navigate(session.redirect || (session.role === "superadmin" ? routes.adminUsers : routes.sessions), { replace: true });
+            setSessionNotice("");
+            acceptUser(session);
+            router.navigate(session.role === "superadmin" ? routes.adminUsers : routes.activity, { replace: true });
           }}
         />
       );
     if ((router.current() === routes.admin || router.current() === routes.adminUsers) && user.role !== "superadmin")
-      return <ForbiddenState onHome={() => router.navigate(user.role === "superadmin" ? routes.adminUsers : routes.sessions)} onSignOut={signOut} />;
+      return <ForbiddenState onHome={() => router.navigate(routes.activity)} onSignOut={signOut} />;
     if (user.role === "superadmin" && router.current() === routes.admin)
       return <AdminRedirect onRedirect={() => router.navigate(routes.adminUsers, { replace: true })} />;
     if (user.role === "superadmin" && router.current() !== routes.adminUsers)
-      return <ForbiddenState onHome={() => router.navigate(user.role === "superadmin" ? routes.adminUsers : routes.sessions)} onSignOut={signOut} />;
+      return <ForbiddenState onHome={() => router.navigate(routes.adminUsers)} onSignOut={signOut} />;
     if (router.current() === routes.adminUsers)
       return <AdminUsers api={adminApi} user={user} auth={auth} onSignedOut={completeSignOut} />;
     const path = router.current();
+    if (path === routes.activity)
+      return <AnalystDashboard runner={runner} user={user} auth={auth} onSignedOut={completeSignOut} onSessions={openSessions} onDashboard={openDashboard} onResults={() => openResults()} onScenarios={openScenarios} onNavigate={openResults} />;
     if (path === routes.results || path.startsWith("/results/"))
-      return <ResultsRoute path={path} runner={runner} user={user} auth={auth} onSignOut={completeSignOut} onSessions={openSessions} onDashboard={openDashboard} onScenarios={openScenarios} onNavigate={openResults} />;
-    if (path === routes.researchCases)
-      return <ResearchCaseAuthoring runner={runner} user={user} auth={auth} onSignOut={completeSignOut} onSessions={openSessions} onDashboard={openDashboard} onResults={() => openResults()} onScenarios={openScenarios} />;
-    if (path === routes.scenarios)
+      return <ResultsPage path={path} search={router.search()} runner={runner} user={user} auth={auth} onSignOut={completeSignOut} onSessions={openSessions} onDashboard={openDashboard} onScenarios={openScenarios} onNavigate={openResults} />;
+    const researchCases = path === routes.researchCases;
+    const scenarioLibrary = path === routes.scenarios;
+    if (researchCases || scenarioLibrary || path.startsWith("/scenarios/")) {
+      const isNewScenario = path === routes.scenarioNew;
       return (
         <>
           <Sidebar
             user={user}
             auth={auth}
             onSignedOut={completeSignOut}
-            active="scenarios"
-            onSessions={openSessions}
-            onDashboard={openDashboard}
-            onResults={() => openResults()}
-            onScenarios={() => {}}
-          />
-          <ScenarioLibraryRoute
-            adapter={runner}
-            onOpen={(id) => router.navigate(`/scenarios/${id}`)}
-            onNew={() => router.navigate(routes.scenarioNew)}
-            onDashboard={openDashboard}
-            onSignOut={signOut}
-          />
-        </>
-      );
-    if (path === routes.scenarioNew)
-      return (
-        <>
-          <Sidebar
-            user={user}
-            auth={auth}
-            onSignedOut={completeSignOut}
-            active="scenarios"
+            active={researchCases ? "research-cases" : "scenarios"}
             onSessions={openSessions}
             onDashboard={openDashboard}
             onResults={() => openResults()}
             onScenarios={openScenarios}
           />
-          <NewScenarioRoute
-            adapter={runner}
-            onBack={() => router.navigate(routes.scenarios)}
-            onCreated={(id) => router.navigate(`/scenarios/${id}`)}
-            onDeleted={() => router.navigate(routes.scenarios)}
-            onSignOut={signOut}
-          />
+          {researchCases ? (
+            <ResearchCaseAuthoring runner={runner} onDashboard={openDashboard} onScenarios={openScenarios} />
+          ) : scenarioLibrary ? (
+            <ScenarioLibrary
+              adapter={runner}
+              onOpen={(id) => router.navigate(`/scenarios/${encodeURIComponent(id)}`)}
+              onNew={() => router.navigate(routes.scenarioNew)}
+            />
+          ) : (
+            <ScenarioEditor
+              key={path}
+              isNew={isNewScenario}
+              scenarioId={isNewScenario ? undefined : scenarioIdFromPath(path)}
+              adapter={runner}
+              onBack={openScenarios}
+              onCreated={(id) => router.navigate(`/scenarios/${encodeURIComponent(id)}`)}
+              onDeleted={openScenarios}
+            />
+          )}
         </>
       );
-    if (path.startsWith("/scenarios/"))
-      return (
-        <>
-          <Sidebar
-            user={user}
-            auth={auth}
-            onSignedOut={completeSignOut}
-            active="scenarios"
-            onSessions={openSessions}
-            onDashboard={openDashboard}
-            onResults={() => openResults()}
-            onScenarios={openScenarios}
-          />
-          <ScenarioDetailRoute
-            scenarioId={path.split("/").pop()}
-            adapter={runner}
-            onBack={() => router.navigate(routes.scenarios)}
-            onCreated={(id) => router.navigate(`/scenarios/${id}`)}
-            onDeleted={() => router.navigate(routes.scenarios)}
-            onSignOut={signOut}
-          />
-        </>
-      );
+    }
     if ([routes.dashboard, routes.single, routes.metadata, routes.metadataCampaign].includes(path) && (activeSession || path === routes.dashboard || path === routes.single))
       return (
-          <DashboardRoute
+          <ExperimentDashboard
           key={path}
           entry={path}
+          savedGroupId={path === routes.dashboard ? new URLSearchParams(router.search()).get("group") : null}
+          initialGroupCaseId={path === routes.dashboard ? new URLSearchParams(router.search()).get("case") : null}
           onDashboard={openDashboard}
           user={user}
           auth={auth}
@@ -190,10 +214,11 @@ export function App() {
           onSignedOut={openSessions}
           onScenarios={openScenarios}
           onResults={openResults}
+          onRunStart={trackRun}
         />
       );
     return (
-      <SessionsRoute
+      <SessionWorkspace
         auth={auth}
         user={user}
         runner={runner}
@@ -201,15 +226,41 @@ export function App() {
         onScenarios={openScenarios}
         onResults={() => openResults()}
         onDashboard={openDashboard}
-        onOpenSession={openSession}
       />
     );
   };
   useEffect(() => {
     router.tanStackRouter.invalidate();
   }, [router, checking, user, activeSession, accessError]);
-  const renderKey = `${checking ? "checking" : user ? "authenticated" : "signed-out"}:${activeSession?.id || "none"}`;
-  return <RouterProvider key={renderKey} router={router.tanStackRouter} />;
+  const renderKey = `${checking ? "checking" : user ? `${user.role}:${user.id ?? user.username}` : "signed-out"}:${activeSession?.id || "none"}`;
+  return <ContentReadOnlyContext.Provider value={user?.content_read_only === true}>
+    <BatchPreviewContext.Provider value={batchPreview}>
+      <RouterProvider key={renderKey} router={router.tanStackRouter} />
+    </BatchPreviewContext.Provider>
+    {!checking && user?.role === "analyst" && <RunNotification
+      key={user.id ?? user.username}
+      runner={runner}
+      notice={runNotice}
+      setNotice={setRunNotice}
+      previewNotice={batchPreview.notice}
+      setPreviewNotice={batchPreview.setNotice}
+      onResults={openResults}
+    />}
+    {import.meta.env.DEV && !checking && user?.role === "analyst" && !runNotice && !batchPreview.notice && (
+      <Suspense fallback={null}>
+        <NotificationPreview key={user.id ?? user.username} />
+      </Suspense>
+    )}
+  </ContentReadOnlyContext.Provider>;
+}
+
+function scenarioIdFromPath(path) {
+  const segment = path.split("/").pop();
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
 function ForbiddenState({ onHome, onSignOut }) {

@@ -1,0 +1,215 @@
+.results-page :is(.group-results, .results-grid) {
+  grid-template-columns: minmax(220px, 26%) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.results-page .results-history {
+  position: sticky;
+  top: 72px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.results-page .results-history .card-head {
+  padding: 14px;
+  margin: 0;
+  gap: 10px;
+}
+
+.results-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 14px;
+}
+
+.card-head .results-history-heading {
+  padding: 0;
+}
+
+.results-history-heading > span {
+  background: var(--ec-surface-inset);
+  border-radius: 4px;
+  color: var(--ec-text-muted);
+  padding: 1px 7px;
+  font: 600 12px/1.7 var(--ec-mono);
+}
+
+.results-page .results-history > p {
+  padding-inline: 14px;
+}
+
+.results-page .results-history .run-list {
+  gap: 0;
+  margin: 0;
+  max-height: min(460px, 55vh);
+  overscroll-behavior: contain;
+}
+
+.results-page .results-history .recorded-run {
+  padding: 12px 14px;
+  border: 0;
+  border-top: 1px solid var(--ec-border);
+  border-inline-start: 3px solid transparent;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.results-page .results-history .recorded-run[aria-pressed="true"] {
+  border-inline-start-color: var(--ec-primary);
+  background: var(--ec-info-surface);
+}
+
+.results-history .recorded-run:focus-visible {
+  outline-offset: -3px;
+}
+
+.results-history .run-history-pages {
+  margin: 0;
+  padding: 4px 12px;
+  border-top: 1px solid var(--ec-border);
+}
+
+.results-history .run-history-pages span {
+  order: -1;
+  width: 100%;
+  padding-top: 8px;
+}
+
+.result-condition-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.results-history .result-condition-list {
+  margin-top: 5px;
+}
+
+.result-condition {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  color: var(--condition-ink, var(--ec-text-muted));
+  background: var(--condition-surface, var(--ec-surface-inset));
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+
+.results-page .result-id {
+  color: var(--ec-text-muted);
+  font: 500 12px/1.5 var(--ec-mono);
+  overflow-wrap: anywhere;
+}
+
+.results-page .result-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px 16px;
+  background: var(--ec-surface-inset);
+  border-radius: 4px;
+}
+
+.result-header > div {
+  min-width: 0;
+}
+
+.results-page .result-header h2 {
+  margin-block: 3px 5px;
+  font-size: clamp(19px, 2vw, 26px);
+  overflow-wrap: anywhere;
+}
+
+.results-page .result-header p {
+  margin: 0;
+  color: var(--ec-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.result-header .group-dashboard-status {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.result-header .group-dashboard-status[data-status="failed"] {
+  color: var(--ec-danger);
+  background: var(--ec-danger-surface);
+}
+
+.results-page .results-placeholder {
+  border-style: dashed;
+}
+
+.results-page :is(.group-dashboard, .result-inspection) {
+  gap: 14px;
+}
+
+.results-page .condition-comparison .group-condition-card {
+  border-top: 3px solid var(--condition-ink);
+  border-radius: 4px;
+  background: var(--ec-surface);
+  cursor: pointer;
+}
+
+.results-page .condition-comparison .group-condition-card:is(:hover, [aria-pressed="true"]) {
+  background: var(--condition-surface);
+}
+
+.condition-rate {
+
+  font-weight: 650;
+}
+
+.results-page .result-reasoning {
+  background: var(--ec-surface-inset);
+  border-radius: 4px;
+  padding: 14px;
+  margin-block: 14px;
+}
+
+.results-page .result-reasoning > :last-child {
+  margin-bottom: 0;
+}
+
+.results-page .result-inspection > :is(.trace, .evidence-panel) > summary {
+  display: list-item;
+  padding: 12px;
+  background: var(--ec-surface-inset);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.results-page .result-inspection > :is(.trace, .evidence-panel) > summary h2 {
+  display: inline;
+  margin-right: 10px;
+}
+
+.results-page .result-inspection > :is(.trace, .evidence-panel) > summary span {
+  color: var(--ec-text-muted);
+}
+
+.results-page .result-inspection .timeline > div {
+  border-bottom: 1px solid var(--ec-border);
+}
+
+@media (width < 1024px) {
+  .results-page :is(.group-results, .results-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .results-page .results-history {
+    position: static;
+  }
+
+  .results-page .results-history .run-list {
+    max-height: 240px;
+  }
+}

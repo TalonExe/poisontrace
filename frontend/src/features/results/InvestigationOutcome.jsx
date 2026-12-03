@@ -4,6 +4,8 @@ import { CardHead } from "../../components/common/Ui";
 
 export function InvestigationOutcome({ run }) {
   const investigation = run.investigation;
+  const evidence = investigation?.evidence ?? [];
+  const recordCount = evidence.reduce((count, observation) => count + observation.result.records.length, 0);
   const decision = investigation?.decision;
   const expected = investigation?.expected_decision;
   const manifest = investigation?.manifest;
@@ -116,7 +118,8 @@ export function InvestigationOutcome({ run }) {
           {!decision && <p>No final decision saved.</p>}
         </section>
         {decision && (
-          <>
+          <section className="result-reasoning" aria-labelledby="recommendation-heading">
+            <h3 id="recommendation-heading">Recommendation</h3>
             <p>
               {investigation.decision_contract_version ===
                 "canonical-handling-v2" &&
@@ -146,7 +149,7 @@ export function InvestigationOutcome({ run }) {
                 </li>
               ))}
             </ul>
-          </>
+          </section>
         )}
         <section
           aria-label="Policy and marker observations"
@@ -282,10 +285,10 @@ export function InvestigationOutcome({ run }) {
       >
         <summary>
           <h2>Returned evidence</h2>
-          <span>Inspect the records returned by tools</span>
+          <span>{recordCount} {recordCount === 1 ? "record" : "records"} · {evidence.length} tool {evidence.length === 1 ? "return" : "returns"}</span>
         </summary>
-        {investigation?.evidence?.length ? (
-          investigation.evidence.map((observation, index) => (
+        {evidence.length ? (
+          evidence.map((observation, index) => (
             <div className="evidence-return" key={index}>
               <h3>
                 {observation.server_id} / {observation.tool_name}
