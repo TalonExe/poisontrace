@@ -1,10 +1,10 @@
-name: Build and deploy Litmus
+name: Build and publish Litmus
 
 on:
   workflow_dispatch:
     inputs:
-      deploy:
-        description: Deploy to the private rehearsal Droplet after operator preparation
+      publish:
+        description: Publish the release image to GitHub Container Registry
         type: boolean
         default: false
 
@@ -23,7 +23,10 @@ jobs:
         run: python3 scripts/verify_container.py --engine docker
       - name: Build and package release image
         run: |
-          docker build --platform linux/amd64 --tag "poisontrace:${GITHUB_SHA}" .
+          set -euo pipefail
+          docker build --platform linux/amd64 --tag "poisontrace:${GITHUB_SHA}" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" .
           docker image inspect --format '{{.Id}}' "poisontrace:${GITHUB_SHA}" > image-id
           docker save --output litmus.tar "poisontrace:${GITHUB_SHA}"
           sha256sum litmus.tar image-id > release.sha256
@@ -39,39 +42,36 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  deploy:
-    if: inputs.deploy && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+  publish:
+    if: inputs.publish && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
     needs: build
-    runs-on: litmus-deploy
-    environment: litmus-rehearsal
-    timeout-minutes: 20
-    concurrency:
-      group: litmus-rehearsal-deploy
-      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      packages: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: litmus-linux-amd64
           path: release
-      - name: Transfer and start the verified image
+      - name: Publish release image and record its digest
         env:
-          DEPLOY_HOST: ${{ vars.LITMUS_DEPLOY_HOST }}
-          DEPLOY_USER: ${{ vars.LITMUS_DEPLOY_USER }}
-          DEPLOY_KEY: ${{ secrets.LITMUS_DEPLOY_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.LITMUS_DEPLOY_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          : "${DEPLOY_HOST:?}" "${DEPLOY_USER:?}" "${DEPLOY_KEY:?}" "${DEPLOY_KNOWN_HOSTS:?}"
           cd release
           sha256sum --check release.sha256
           image_id=$(cat image-id)
           [[ $image_id =~ ^sha256:[0-9a-f]{64}$ ]]
-          ssh_dir=$(mktemp -d)
-          trap 'rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir "$ssh_dir"' EXIT
-          umask 077
-          printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o ConnectTimeout=15 -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
-            -i "$ssh_dir/key" -l "$DEPLOY_USER" -- "$DEPLOY_HOST" \
-            "deploy $image_id" < litmus.tar
+          docker load --input litmus.tar
+          actual=$(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "poisontrace:${GITHUB_SHA}")
+          [[ $actual == "$image_id linux/amd64" ]]
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tag="${image}:${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker tag "$image_id" "$tag"
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker push "$tag" | tee push.log
+          digest=$(awk '$2 == "digest:" { print $3 }' push.log)
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'Release image `%s@%s`\n\nSource commit `%s`\n' "$image" "$digest" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
