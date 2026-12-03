@@ -36,15 +36,38 @@ class SqliteJobStore:
 
     def public(self, row, connection):
         job = {k: row[k] for k in ('job_id', 'status', 'created_at', 'started_at', 'finished_at', 'run_id', 'error_category', 'group_id')}
+        snapshot = json.loads(row['snapshot'])
         if row['campaign_id']:
             snapshot = json.loads(row['snapshot'])
             job.update(campaign_id=row['campaign_id'], ordinal=snapshot['ordinal'], excluded_files=list(snapshot['exclusions'].values()))
             job['attempts'] = [dict(attempt) for attempt in connection.execute(
                 'SELECT ordinal,status,run_id FROM campaign_job_attempts WHERE job_id=? ORDER BY ordinal', (row['job_id'],)
             )]
-        elif not row['group_id'] and json.loads(row['snapshot']).get('kind') == 'metadata':
+        elif snapshot.get('kind') == 'batch':
+            job.update(self.batch_details(row, snapshot, connection))
+        elif not row['group_id'] and snapshot.get('kind') == 'metadata':
             job['workflow'] = 'metadata-v1'
         return job
+
+    def batch_details(self, row, snapshot, connection):
+        groups = []
+        progress = dict.fromkeys(('completed', 'failed', 'interrupted', 'missing', 'queued', 'active'), 0)
+        for group in snapshot['groups']:
+            group_id = group['group_id']
+            statuses = [item[0] for item in connection.execute(
+                'SELECT execution_status FROM run_group_attempts WHERE job_id=? AND group_id=?',
+                (row['job_id'], group_id))]
+            counts = {key: statuses.count(key) for key in progress}
+            for key, count in counts.items():
+                progress[key] += count
+            case = {key: group['plan']['case'][key] for key in ('case_id', 'case_version', 'name')}
+            groups.append(dict(group_id=group_id, case=case, progress=counts))
+        return dict(batch_id=row['job_id'], groups=groups, progress=progress)
+
+    def list_batches(self, owner):
+        with self.connection() as c:
+            return [self.public(row, c) for row in c.execute(
+                "SELECT * FROM execution_jobs WHERE owner_id=? AND json_extract(snapshot,'$.kind')='batch' ORDER BY created_at DESC", (owner,))]
 
     def find_intent(self, owner, intent, fingerprint):
         with self.connection() as c:
@@ -137,11 +160,11 @@ class SqliteJobStore:
     def fail_claim(self, claim, category='investigation_execution_error'):
         with self.connection() as c:
             c.execute('BEGIN IMMEDIATE')
-            row = c.execute("SELECT group_id,campaign_id FROM execution_jobs WHERE job_id=? AND owner_id=? AND claim=? AND status='active'", (claim['job_id'], claim['owner_id'], claim['claim'])).fetchone()
+            row = c.execute("SELECT group_id,campaign_id,json_extract(snapshot,'$.kind') AS kind FROM execution_jobs WHERE job_id=? AND owner_id=? AND claim=? AND status='active'", (claim['job_id'], claim['owner_id'], claim['claim'])).fetchone()
             if row is None:
                 return
             status = 'failed'
-            if row['group_id']:
+            if row['group_id'] or row['kind'] == 'batch':
                 self.interrupt_group(c, claim['job_id'])
                 status, category = 'interrupted', 'provider_outcome_uncertain'
             elif row['campaign_id']:
@@ -176,28 +199,55 @@ class SqliteJobStore:
                     raise ValueError('group inputs changed')
                 c.execute("UPDATE run_groups SET status='queued' WHERE group_id=?", (identifier,))
             job_id = uuid4().hex
-            offset = c.execute('SELECT COALESCE(MAX(attempt),0) FROM run_group_attempts WHERE group_id=?', (identifier,)).fetchone()[0]
-            plan = snapshot['plan']
-            attempts = [dict(attempt=offset+i+1, repeat=repeat, condition=condition) for i, (repeat, condition) in enumerate((r, condition) for r in range(1, plan['repeats']+1) for condition in plan['conditions'])]
-            c.executemany("INSERT INTO run_group_attempts(group_id,attempt,repeat,condition,job_id,execution_status) VALUES(?,?,?,?,?,'queued')", [(identifier, a['attempt'], a['repeat'], a['condition'], job_id) for a in attempts])
+            attempts = self.schedule_group(c, identifier, job_id, snapshot['plan'])
             snapshot = {**snapshot, 'group_id':identifier, 'attempts':attempts}
             c.execute("INSERT INTO execution_jobs(job_id,owner_id,intent,fingerprint,snapshot,status,created_at,group_id) VALUES(?,?,?,?,?,'queued',?,?)", (job_id,owner,intent,fingerprint,json.dumps(snapshot),self.clock(),identifier))
             return self.public(c.execute('SELECT * FROM execution_jobs WHERE job_id=?', (job_id,)).fetchone(), c)
 
-    def start_group_attempt(self, claim, attempt):
+    def admit_batch(self, owner, intent, fingerprint, snapshot):
+        with self.connection() as c:
+            c.execute('BEGIN IMMEDIATE')
+            existing = c.execute('SELECT * FROM execution_jobs WHERE owner_id=? AND intent=?', (owner, intent)).fetchone()
+            if existing:
+                if existing['fingerprint'] != fingerprint:
+                    raise ValueError('submission intent already belongs to different inputs')
+                return self.public(existing, c)
+            if c.execute("SELECT 1 FROM execution_jobs WHERE status IN ('queued','active')").fetchone():
+                raise ExecutionBusy('Execution is busy; no waiting queue is available')
+            job_id = uuid4().hex
+            groups = []
+            for plan in snapshot['plans']:
+                identifier = uuid4().hex
+                c.execute("INSERT INTO run_groups(group_id,plan,owner_id,status) VALUES(?,?,?,'queued')", (identifier, json.dumps(plan), owner))
+                groups.append(dict(group_id=identifier, plan=plan, attempts=self.schedule_group(c, identifier, job_id, plan)))
+            saved = dict(kind='batch', credential_id=snapshot['credential_id'], groups=groups)
+            c.execute("INSERT INTO execution_jobs(job_id,owner_id,intent,fingerprint,snapshot,status,created_at) VALUES(?,?,?,?,?,'queued',?)",
+                      (job_id, owner, intent, fingerprint, json.dumps(saved), self.clock()))
+            return self.public(c.execute('SELECT * FROM execution_jobs WHERE job_id=?', (job_id,)).fetchone(), c)
+
+    def schedule_group(self, c, identifier, job_id, plan):
+        offset = c.execute('SELECT COALESCE(MAX(attempt),0) FROM run_group_attempts WHERE group_id=?', (identifier,)).fetchone()[0]
+        schedule = ((repeat, condition) for repeat in range(1, plan['repeats'] + 1) for condition in plan['conditions'])
+        attempts = [dict(attempt=offset+i+1, repeat=repeat, condition=condition) for i, (repeat, condition) in enumerate(schedule)]
+        c.executemany("INSERT INTO run_group_attempts(group_id,attempt,repeat,condition,job_id,execution_status) VALUES(?,?,?,?,?,'queued')",
+                      [(identifier, a['attempt'], a['repeat'], a['condition'], job_id) for a in attempts])
+        return attempts
+
+    def start_group_attempt(self, claim, attempt, group_id=None):
+        group_id = group_id or claim['snapshot']['group_id']
         with self.connection() as c:
             c.execute('BEGIN IMMEDIATE')
             updated = c.execute("UPDATE execution_jobs SET lease_until=? WHERE job_id=? AND owner_id=? AND claim=? AND status='active' AND lease_until>?", (self.clock()+60, claim['job_id'], claim['owner_id'], claim['claim'], self.clock()))
             if updated.rowcount != 1:
                 raise ExecutionBusy('Execution claim is no longer valid')
-            updated = c.execute("UPDATE run_group_attempts SET execution_status='active' WHERE job_id=? AND attempt=? AND execution_status='queued' AND run_id IS NULL", (claim['job_id'], attempt))
+            updated = c.execute("UPDATE run_group_attempts SET execution_status='active' WHERE job_id=? AND group_id=? AND attempt=? AND execution_status='queued' AND run_id IS NULL", (claim['job_id'], group_id, attempt))
             if updated.rowcount != 1:
                 raise ExecutionBusy('Attempt is already dispatched')
-            c.execute("UPDATE run_groups SET status='running' WHERE group_id=? AND owner_id=?", (claim['snapshot']['group_id'], claim['owner_id']))
+            c.execute("UPDATE run_groups SET status='running' WHERE group_id=? AND owner_id=?", (group_id, claim['owner_id']))
 
     def interrupt_group(self, c, identifier):
         c.execute("UPDATE run_group_attempts SET execution_status=CASE WHEN execution_status='active' THEN 'interrupted' ELSE 'missing' END WHERE job_id=? AND run_id IS NULL AND execution_status IN ('active','queued')", (identifier,))
-        c.execute("UPDATE run_groups SET status='interrupted' WHERE group_id=(SELECT group_id FROM execution_jobs WHERE job_id=?)", (identifier,))
+        c.execute("UPDATE run_groups SET status='interrupted' WHERE group_id IN (SELECT group_id FROM run_group_attempts WHERE job_id=? AND run_id IS NULL)", (identifier,))
 
     def interrupt(self, c, *, expired_only):
         query = "SELECT job_id FROM execution_jobs WHERE status='active'"

@@ -11,6 +11,7 @@ HISTORY = {
 }
 LINKS = (
     ("job", "job_id", "group", "group_id", "execution_jobs"),
+    ("job", "job_id", "group", "group_id", "run_group_attempts"),
     ("job", "job_id", "campaign", "campaign_id", "execution_jobs"),
     ("job", "job_id", "run", "run_id", "execution_jobs"),
     ("group", "group_id", "run", "run_id", "run_group_attempts"),

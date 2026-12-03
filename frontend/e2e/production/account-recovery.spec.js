@@ -32,7 +32,7 @@ test('admin resets an issued analyst while revoked browser sessions clear privat
     await expect(page.getByRole('status')).toContainText('Passcode reset. All sessions for this analyst were revoked.');
     await expect(page.getByLabel('New passcode',{exact:true})).toHaveCount(0);
     await analyst.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await expect(analyst.getByRole('heading',{name:'Sign in to PoisonTrace'})).toBeVisible();
+    await expect(analyst.getByRole('heading',{name:'Sign in to Litmus'})).toBeVisible();
     await expect(analyst.getByRole('heading',{name:'Settings',exact:true})).toHaveCount(0);
     expect((await analyst.request.post('/api/auth/login',{data:{username:account.username,passcode}})).status()).toBe(401);
     await analyst.getByLabel('Username',{exact:true}).fill(account.username);

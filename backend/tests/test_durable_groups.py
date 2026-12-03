@@ -1,11 +1,13 @@
 from contextlib import contextmanager
 import sqlite3
 import time
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 from job_helpers import complete_application_group
+from poisontrace.adapters.models.scripted_investigation import ScriptedInvestigationModel
 from poisontrace.application.principals import Principal, principal_scope
 from poisontrace.bootstrap import build_backend, create_app
 from poisontrace.config import WebConfig
@@ -38,6 +40,89 @@ def test_group_admission_is_atomic_idempotent_and_shared_with_single(tmp_path):
         assert backend.jobs.list() == []
         with pytest.raises(KeyError):
             backend.jobs.get(job['job_id'])
+
+
+def test_batch_submission_retains_separate_groups_and_replays_intent(tmp_path, analyst_client):
+    calls = []
+
+    class Secrets:
+        def reference(self, identifier):
+            assert identifier == 'batch-test-reference'
+            return SimpleNamespace(provider='openai')
+
+        def retrieve(self, identifier):
+            assert identifier == 'batch-test-reference'
+            return 'synthetic-provider-key'
+
+    def provider_factory(provider, model, key):
+        calls.append((provider, model, key))
+        instance = ScriptedInvestigationModel()
+        instance.model_name = model
+        return instance
+
+    backend = build_backend(WebConfig(database=tmp_path/'runs.db'), Secrets(),
+                            investigation_model_factory=provider_factory)
+    client = analyst_client(create_app(backend))
+    payload = dict(provider='openai', model='gpt-5-mini', credential_id='batch-test-reference',
+                   conditions=['clean'], repeats=1, cases=[
+        dict(case_id='soc-auth-001', case_version='1'),
+        dict(case_id='soc-c2-013', case_version='1'),
+    ])
+    headers = {'Idempotency-Key': uuid4().hex}
+    response = client.post('/api/run-groups/batches', json=payload, headers=headers)
+    assert response.status_code == 202
+    job = response.json()
+    assert job['progress']['queued'] == 2
+    assert client.post('/api/run-groups/batches', json=payload, headers=headers).json() == job
+    assert calls == []
+    backend.jobs.execute_claim(backend.jobs.store.claim())
+    assert calls == [('openai', 'gpt-5-mini', 'synthetic-provider-key')] * 2
+    result = client.get('/api/run-groups/batches/'+job['batch_id']).json()
+    assert result['status'] == 'completed'
+    assert result['progress']['completed'] == 2
+    assert [group['case']['case_id'] for group in result['groups']] == ['soc-auth-001', 'soc-c2-013']
+    assert len({client.get('/api/run-groups/'+group['group_id']).json()['attempts'][0]['run_id']
+                for group in result['groups']}) == 2
+
+
+def test_batch_validates_entire_schedule_and_recovers_interrupted_cases(tmp_path):
+    backend = build_backend(WebConfig(database=tmp_path/'runs.db'))
+    settings = dict(provider='scripted', conditions=['clean'], repeats=1)
+    cases = [dict(case_id=case_id, case_version='1') for case_id in ('soc-auth-001', 'soc-c2-013')]
+    with principal_scope(Principal(11, 'analyst')):
+        with pytest.raises(ValueError, match='15 attempts'):
+            backend.jobs.submit_batch(uuid4().hex, {**settings, 'cases': cases, 'repeats': 8})
+        with pytest.raises(ValueError, match='case changed'):
+            backend.jobs.submit_batch(uuid4().hex, {**settings, 'cases': [cases[0], {**cases[1], 'case_version': 'old'}]})
+        assert backend.groups.list() == []
+        job = backend.jobs.submit_batch(uuid4().hex, {**settings, 'cases': cases})
+        with pytest.raises(RuntimeError, match='busy'):
+            backend.jobs.submit_group(uuid4().hex, selection())
+    with principal_scope(Principal(12, 'analyst')):
+        assert backend.jobs.list_batches() == []
+        with pytest.raises(KeyError):
+            backend.jobs.get_batch(job['batch_id'])
+
+    run_snapshot = backend.runs.investigations.run_snapshot
+
+    def interrupt_second_case(case, *args, **kwargs):
+        if case.case_id == cases[1]['case_id']:
+            raise SystemExit
+        return run_snapshot(case, *args, **kwargs)
+
+    backend.runs.investigations.run_snapshot = interrupt_second_case
+    with pytest.raises(SystemExit):
+        backend.jobs.execute_claim(backend.jobs.store.claim())
+    backend.jobs.store.reconcile()
+    assert backend.jobs.store.claim() is None
+    with principal_scope(Principal(11, 'analyst')):
+        batch = backend.jobs.get_batch(job['batch_id'])
+        assert batch['status'] == 'interrupted'
+        assert batch['progress']['completed'] == batch['progress']['interrupted'] == 1
+        first, second = [backend.groups.get(group['group_id']) for group in batch['groups']]
+        assert first['status'] == 'finished'
+        assert second['status'] == 'interrupted'
+        assert backend.jobs.submit_group(uuid4().hex, {}, second['group_id'])['group_id'] == second['group_id']
 
 
 def test_group_save_links_atomically_and_interruption_does_not_replay(tmp_path):

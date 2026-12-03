@@ -107,7 +107,7 @@ export function AdminUsers({ api, user, auth, onSignedOut }) {
         <header className="admin-heading">
           <div>
             <h1>User management</h1>
-            <p>Manage local PoisonTrace accounts and role boundaries.</p>
+            <p>Manage local Litmus accounts and role boundaries.</p>
           </div>
           <button
             className="run-button"

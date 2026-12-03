@@ -11,6 +11,15 @@ export function createRunApi(http) {
     listInvestigationJobs: () => http.request('/investigation-jobs', {fallback: 'Investigation jobs unavailable'}),
     listRunGroups: () =>
       http.request("/run-groups", { fallback: "Run groups unavailable" }),
+    getGroupBatch: (id) =>
+      http.request(`/run-groups/batches/${encodeURIComponent(id)}`, { fallback: "Matched group batch not found" }),
+    createGroupBatch: (payload, intent) =>
+      http.request("/run-groups/batches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": intent },
+        body: JSON.stringify(payload),
+        fallback: "Matched group batch could not start",
+      }),
     getRunGroup: (id) =>
       http.request(`/run-groups/${encodeURIComponent(id)}`, {
         fallback: "Run group not found",

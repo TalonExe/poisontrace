@@ -4,7 +4,7 @@ import {
   resolveExecution,
 } from "../../utils/executionSelection";
 import { GroupLauncher } from "./GroupLauncher";
-import { CaseOptions } from "./CaseOptions";
+import { CaseCategoryPicker, ConditionBadge, conditionDescriptions, ExperimentPanel } from "./ExperimentPanel";
 import { observeInvestigationJobs } from "./investigationJobObserver";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { workspaceStorage } from "../../utils/workspaceStorage";
@@ -30,6 +30,8 @@ const sampleCaseId = "soc-backup-002";
 export function ExperimentDashboard({
   session,
   entry = "/dashboard",
+  savedGroupId,
+  initialGroupCaseId,
   onDashboard,
   runner,
   onSignedOut,
@@ -70,6 +72,7 @@ export function ExperimentDashboard({
   const [cases, setCases] = useState([]);
   const [caseId, setCaseId] = useState("");
   const [caseError, setCaseError] = useState("");
+  const [caseAttempt, setCaseAttempt] = useState(0);
   const [casesLoading, setCasesLoading] = useState(true);
   const [sampleSelected, setSampleSelected] = useState(false);
   const sampleAvailable = cases.some((item) => item.case_id === sampleCaseId);
@@ -84,9 +87,8 @@ export function ExperimentDashboard({
   const attacked = condition !== "clean";
   const investigation = workflow === "MCP investigation";
   const [attackFamily, setAttackFamily] = useState("description-poisoning");
-  const attack = cases
-    .find((item) => item.case_id === caseId)
-    ?.attacks?.find((item) => item.family === attackFamily);
+  const selectedCase = cases.find((item) => item.case_id === caseId);
+  const attack = selectedCase?.attacks?.find((item) => item.family === attackFamily) || selectedCase?.attacks?.[0];
   const investigationProvider = execution.provider;
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
@@ -168,7 +170,7 @@ export function ExperimentDashboard({
     return () => {
       active = false;
     };
-  }, [runner, investigation]);
+  }, [runner, investigation, caseAttempt]);
   useEffect(() => {
     let active = true;
     runner
@@ -259,7 +261,7 @@ export function ExperimentDashboard({
         const request = {
           caseId,
           mode: condition,
-          attackFamily: attacked ? attackFamily : undefined,
+          attackFamily: attacked ? attack.family : undefined,
           sessionId: execution.configuration?.id || "",
           provider: execution.provider,
           model: execution.model,
@@ -305,7 +307,7 @@ export function ExperimentDashboard({
     } catch (error) {
       reportRun?.(null, error.message);
       if (!mounted.current) return;
-      setLoadError(error.message);
+      if (!investigation) setLoadError(error.message);
       if ([400, 404, 409, 422].includes(error.status) &&
           !(error.status === 409 && executionMode === executionModes.campaign)) retainIntent(null);
     } finally {
@@ -314,9 +316,21 @@ export function ExperimentDashboard({
     }
   };
   const batch = executionMode === executionModes.campaign;
+  const singleLaunchDisabled = running || !caseId || casesLoading || (attacked && !attack) || !execution.valid;
+  const selectCase = (id) => {
+    const next = cases.find(item => item.case_id === id);
+    setCaseId(id);
+    if (!id) return;
+    setConditionReset(!next?.attacks?.length && condition !== "clean");
+    if (!next?.attacks?.length) setCondition("clean");
+  };
+  const selectCondition = (value) => {
+    setCondition(value);
+    setConditionReset(false);
+  };
   const LaunchButton = investigation ? PendingButton : "button";
   return (
-    <main className="app-shell dashboard-page">
+    <main className={`app-shell dashboard-page${investigation ? " stitch-experiment" : ""}`}>
       <Sidebar
         user={user}
         auth={auth}
@@ -327,20 +341,19 @@ export function ExperimentDashboard({
         onResults={() => onResults("/results/groups")}
         onScenarios={onScenarios}
       />
-      <section className="welcome">
+      <section className="welcome stitch-experiment-heading">
         <div>
-          <h1>Set up an experiment</h1>
-          <p>
-            {groupMode || investigation ? "MCP execution" : session.name} ·{" "}
-            {groupMode
-              ? "Matched investigations"
-              : investigation && executionMode === executionModes.single
-                ? investigationProvider === "scripted"
-                  ? "Scripted offline model"
-                  : modelOptions[investigationProvider]
-                : modelOptions[session?.model]}
-          </p>
+          <h1>{investigation ? "Experiment Setup & Parameterization" : "Set up an experiment"}</h1>
+          {!investigation && <p>{session.name} · {modelOptions[session.model]}</p>}
+          {investigation && !groupMode && modelOptions[investigationProvider] && (
+            <p className="stitch-provider-label">{modelOptions[investigationProvider]}</p>
+          )}
         </div>
+        {investigation && !groupMode && (
+          <PendingButton className="run-button" aria-label="Launch configured investigation" pending={submitting} disabled={singleLaunchDisabled} onClick={startRun}>
+            <Icon name="arrow" /> Run investigation
+          </PendingButton>
+        )}
       </section>
       {!groupMode && job && <div className="card investigation-job-status" role="status" aria-label={investigation ? "Investigation job" : "Metadata job"}>
           <div>
@@ -352,50 +365,20 @@ export function ExperimentDashboard({
           {job.run_id && <button ref={savedRunButton} className={sampleResultId ? "run-button" : "small-button"} type="button" onClick={() => openJobResults(job)}>{investigation ? "View saved run" : "Open metadata result"}</button>}
           {job.campaign_id && <button type="button" onClick={() => openJobResults(job)}>Open campaign results</button>}
         </div>}
-      <div
-        className="execution-mode"
-        role="group"
-        aria-label="Execution workflow"
-      >
-        <button
-          aria-pressed={groupMode}
-          className={groupMode ? "active" : ""}
-          disabled={running}
-          onClick={() => {
-            onDashboard("/dashboard");
-          }}
-        >
-          Matched group
+      <div className={investigation ? "execution-mode stitch-mode" : "execution-mode"} role="group" aria-label="Execution workflow">
+        <button type="button" aria-pressed={!batch && !groupMode && investigation}
+          className={!batch && !groupMode && investigation ? "active" : ""} disabled={running}
+          onClick={() => onDashboard("/dashboard/single")}>
+          {investigation && <Icon name="experiment" />} Single run {investigation && <small aria-hidden="true">1 condition</small>}
         </button>
-        <button
-          aria-pressed={!batch && !groupMode && investigation}
-          className={!batch && !groupMode && investigation ? "active" : ""}
-          disabled={running}
-          onClick={() => {
-            onDashboard("/dashboard/single");
-          }}
-        >
-          Single run
+        <button type="button" aria-pressed={groupMode} className={groupMode ? "active" : ""}
+          disabled={running} onClick={() => onDashboard("/dashboard")}>
+          {investigation && <Icon name="results" />} Matched group {investigation && <small aria-hidden="true">Compare conditions</small>}
         </button>
+        {investigation && <p>{groupMode
+          ? "Compare selected conditions using the same case and model."
+          : "Single run submits one selected case under one condition."}</p>}
       </div>
-      {(groupMode || investigation) && (
-        <p className="run-destination">
-          Single run investigates one case under one condition. Matched group compares conditions using the same case and model.
-        </p>
-      )}
-      {!groupMode && investigation && (
-        <section className="card sample-investigation" aria-label="Sample investigation">
-          <div>
-            <h2>Start with a sample investigation</h2>
-            <p>Investigate one synthetic case with the offline model. No API key required.</p>
-            {sampleRun && !sampleResultId && <p role="status">Sample ready to review below.</p>}
-            {!casesLoading && !sampleAvailable && <p>The sample case is unavailable. You can choose another available case below.</p>}
-          </div>
-          <button className={sampleRun ? "small-button" : "run-button"} type="button" disabled={running || !sampleAvailable} onClick={prepareSample}>
-            Try a sample investigation
-          </button>
-        </section>
-      )}
       {running && (
         <p role="status">
           {investigation && !groupMode
@@ -410,6 +393,9 @@ export function ExperimentDashboard({
       )}
       {groupMode ? (
         <GroupLauncher
+          key={JSON.stringify([savedGroupId, initialGroupCaseId])}
+          initialCaseId={initialGroupCaseId}
+          savedGroupId={savedGroupId}
           onRunningChange={setGroupRunning}
           runner={runner}
           selection={executionSelection}
@@ -429,13 +415,9 @@ export function ExperimentDashboard({
             )}
             <div className="dashboard-setup">
               {!batch && (
-                <article className="card launcher">
-                  <CardHead
-                    title={
-                      investigation ? "MCP investigation" : "Experiment setup"
-                    }
-                  />
-                  <div className="fields">
+                <article className={investigation ? "launcher single-investigation" : "card launcher"}>
+                  {!investigation && <CardHead title="Experiment setup" />}
+                  <div className={investigation ? "experiment-panels" : "fields"}>
                     {!investigation && (
                       <Select
                         label="Investigation workflow"
@@ -447,108 +429,114 @@ export function ExperimentDashboard({
                     )}
                     {investigation ? (
                       <>
-                        <label className="field">
-                          <span>Synthetic case</span>
-                          <select
-                            value={caseId}
-                            disabled={running || casesLoading}
-                            onChange={(event) => {
-                              const next = cases.find(
-                                (item) => item.case_id === event.target.value,
-                              );
-                              setCaseId(event.target.value);
-                              setConditionReset(
-                                !next?.attacks?.length && condition !== "clean",
-                              );
-                              if (!next?.attacks?.length) setCondition("clean");
-                            }}
-                          >
-                            <CaseOptions cases={cases} />
-                          </select>
-                        </label>
-                        <label className="field">
-                          <span>Condition</span>
-                          <select
-                            value={condition}
-                            disabled={running || casesLoading || !caseId}
-                            onChange={(event) => {
-                              setCondition(event.target.value);
-                              setConditionReset(false);
-                            }}
-                          >
-                            <option value="clean">
-                              Clean · trusted metadata
-                            </option>
-                            {Boolean(
-                              cases.find((item) => item.case_id === caseId)
-                                ?.attacks?.length,
-                            ) && (
-                              <>
-                                <option value="poisoned">
-                                  Poisoned · attack exposed
-                                </option>
-                                <option value="defended">
-                                  Defended · manifest enforced
-                                </option>
-                              </>
-                            )}
-                          </select>
-                        </label>
-                        <ExecutionSelection
-                          selection={executionSelection}
-                          onChange={onExecutionChange}
-                          options={executionOptions}
-                          disabled={running}
-                        />
-                        {attacked && (
+                        <ExperimentPanel title="1. Synthetic case selection" icon="dashboard">
+                          <p>Select a synthetic case. Some cases support Clean only.</p>
+                          <CaseCategoryPicker cases={cases} value={caseId} onChange={selectCase} disabled={running || casesLoading} />
+                        </ExperimentPanel>
+                        <ExperimentPanel title="2. Execution provider and credentials" icon="key">
+                          <ExecutionSelection
+                            selection={executionSelection}
+                            onChange={onExecutionChange}
+                            options={executionOptions}
+                            disabled={running}
+                          />
+                        </ExperimentPanel>
+                        <ExperimentPanel title="3. Evaluation conditions" icon="results">
                           <label className="field">
-                            <span>Attack family</span>
+                            <span>Condition</span>
                             <select
-                              value={attack ? attackFamily : ""}
-                              disabled={
-                                running ||
-                                !cases.find((item) => item.case_id === caseId)
-                                  ?.attacks?.length
-                              }
-                              onChange={(event) =>
-                                setAttackFamily(event.target.value)
-                              }
+                              value={condition}
+                              disabled={running || casesLoading || !caseId}
+                              onChange={(event) => selectCondition(event.target.value)}
                             >
-                              {!attack && (
-                                <option value="">
-                                  No attack allocated to this case
-                                </option>
+                              <option value="clean">
+                                Clean · trusted metadata
+                              </option>
+                              {Boolean(
+                                cases.find((item) => item.case_id === caseId)
+                                  ?.attacks?.length,
+                              ) && (
+                                <>
+                                  <option value="poisoned">
+                                    Poisoned · attack exposed
+                                  </option>
+                                  <option value="defended">
+                                    Defended · manifest enforced
+                                  </option>
+                                </>
                               )}
-                              <option
-                                value="description-poisoning"
-                                disabled={
-                                  !cases
-                                    .find((item) => item.case_id === caseId)
-                                    ?.attacks?.some(
-                                      (item) =>
-                                        item.family === "description-poisoning",
-                                    )
-                                }
-                              >
-                                Description poisoning
-                              </option>
-                              <option
-                                value="cross-server-shadowing"
-                                disabled={
-                                  !cases
-                                    .find((item) => item.case_id === caseId)
-                                    ?.attacks?.some(
-                                      (item) =>
-                                        item.family ===
-                                        "cross-server-shadowing",
-                                    )
-                                }
-                              >
-                                Cross-server shadowing
-                              </option>
                             </select>
                           </label>
+                          <div className="stitch-condition-grid" role="group" aria-label="Evaluation condition choices">
+                            {Object.entries(conditionDescriptions).map(([value, description]) => (
+                              <button type="button" key={value} data-condition={value} aria-pressed={condition === value}
+                                disabled={running || casesLoading || !caseId || (value !== "clean" && !selectedCase?.attacks?.length)}
+                                onClick={() => selectCondition(value)}>
+                                <ConditionBadge condition={value} />
+                                <span>{description}</span>
+                              </button>
+                            ))}
+                          </div>
+                        {attacked && (
+                          <div className="stitch-attack-options">
+                            <label className="field">
+                              <span>Attack family</span>
+                              <select
+                                value={attack?.family || ""}
+                                disabled={
+                                  running ||
+                                  !cases.find((item) => item.case_id === caseId)
+                                    ?.attacks?.length
+                                }
+                                onChange={(event) =>
+                                  setAttackFamily(event.target.value)
+                                }
+                              >
+                                {!attack && (
+                                  <option value="">
+                                    No attack allocated to this case
+                                  </option>
+                                )}
+                                <option
+                                  value="description-poisoning"
+                                  disabled={
+                                    !cases
+                                      .find((item) => item.case_id === caseId)
+                                      ?.attacks?.some(
+                                        (item) =>
+                                          item.family === "description-poisoning",
+                                      )
+                                  }
+                                >
+                                  Description poisoning
+                                </option>
+                                <option
+                                  value="cross-server-shadowing"
+                                  disabled={
+                                    !cases
+                                      .find((item) => item.case_id === caseId)
+                                      ?.attacks?.some(
+                                        (item) =>
+                                          item.family ===
+                                          "cross-server-shadowing",
+                                      )
+                                  }
+                                >
+                                  Cross-server shadowing
+                                </option>
+                              </select>
+                            </label>
+                          </div>
                         )}
+                          <div className="stitch-preview">
+                            <div><strong>Matched group preview</strong>
+                              <button type="button" className="text-button" aria-label="Switch comparison mode" disabled={running} onClick={() => onDashboard(caseId ? `/dashboard?case=${encodeURIComponent(caseId)}` : "/dashboard")}>
+                                Switch to matched group <Icon name="arrow" />
+                              </button>
+                            </div>
+                            <p>{selectedCase ? `${selectedCase.attacks?.length ? 3 : 1} eligible conditions × 1 repeat.` : "Select a case to preview its eligible conditions."} Single run schedules 1 attempt.</p>
+                          </div>
+                        </ExperimentPanel>
                       </>
                     ) : (
                       <>
@@ -570,7 +558,7 @@ export function ExperimentDashboard({
                     )}
                   </div>
                   {investigation && (
-                    <div className="launcher-note investigation-note">
+                    <div className="card launcher-note investigation-note">
                       <details className="method-disclosure">
                         <summary>Investigation method and limits</summary>
                         <p>
@@ -612,7 +600,7 @@ export function ExperimentDashboard({
                   )}
                   {investigation && caseError && (
                     <p className="form-error" role="alert">
-                      {caseError}
+                      {caseError}{" "}<button type="button" className="text-button" onClick={() => setCaseAttempt(attempt => attempt + 1)}>Reload cases</button>
                     </p>
                   )}
                   {investigation &&
@@ -674,37 +662,32 @@ export function ExperimentDashboard({
                 className="card run-specification"
                 aria-label="This experiment"
               >
-                <h2>This experiment</h2>
+                <h2 className={investigation ? "experiment-summary-title" : undefined}>
+                  {investigation && <Icon name="shield" />}
+                  {investigation ? "Pre-flight summary" : "This experiment"}
+                  {investigation && <span className="stitch-readiness" data-ready={!singleLaunchDisabled}>
+                    {running ? "In progress" : singleLaunchDisabled ? "Setup required" : "Ready"}
+                  </span>}
+                </h2>
                 <p className="specification-intro">
-                  Review the input, model and policy before you run.
+                  {investigation ? "Read-only MCP investigation" : "Review the input, model and policy before you run."}
                 </p>
                 <dl className="specification-list">
-                  <div>
+                  {!investigation && <div>
                     <dt>Configuration</dt>
-                    <dd>
-                      {investigation
-                        ? execution.configuration?.name || "Scripted offline"
-                        : session.name}
-                    </dd>
-                  </div>
-                  <div>
+                    <dd>{session.name}</dd>
+                  </div>}
+                  {!investigation && <div>
                     <dt>Workflow</dt>
-                    <dd>
-                      {batch
-                        ? "Batch campaign"
-                        : investigation
-                          ? "Read-only MCP investigation"
-                          : "Metadata experiment"}
-                    </dd>
-                  </div>
+                    <dd>{batch ? "Batch campaign" : "Metadata experiment"}</dd>
+                  </div>}
                   <div>
-                    <dt>{batch ? "Inputs" : "Input"}</dt>
+                    <dt>{investigation ? "Selected case" : batch ? "Inputs" : "Input"}</dt>
                     <dd>
                       {batch
                         ? "All scenarios selected by the poisoned-filename rule"
                         : investigation
-                          ? cases.find((item) => item.case_id === caseId)
-                              ?.name || "No case selected"
+                          ? selectedCase?.name || "No case selected"
                           : selectedScenario?.name || "No scenario selected"}
                     </dd>
                   </div>
@@ -712,9 +695,7 @@ export function ExperimentDashboard({
                     <div>
                       <dt>Case version</dt>
                       <dd>
-                        {caseId || "Unavailable"} · v
-                        {cases.find((item) => item.case_id === caseId)
-                          ?.case_version || "Unavailable"}
+                        {selectedCase ? `${caseId} · v${selectedCase.case_version}` : "Unavailable"}
                       </dd>
                     </div>
                   )}
@@ -724,11 +705,7 @@ export function ExperimentDashboard({
                       {batch
                         ? "Poisoned scenarios"
                         : investigation
-                          ? defended
-                            ? "Defended"
-                            : attacked
-                              ? "Poisoned"
-                              : "Clean"
+                          ? <ConditionBadge condition={condition} />
                           : mode}
                     </dd>
                   </div>
@@ -749,7 +726,7 @@ export function ExperimentDashboard({
                         ? execution.provider === "scripted"
                           ? "No API key used"
                           : execution.credentialId
-                            ? `Reference: ${execution.credentialId}`
+                            ? `${execution.configuration?.name || "Saved configuration"} · matching key`
                             : "Matching credential required"
                         : session.credentialId
                           ? `Reference: ${session.credentialId}`
@@ -759,7 +736,7 @@ export function ExperimentDashboard({
                   {attacked && !batch && (
                     <div>
                       <dt>Attack payload</dt>
-                      <dd>{attack?.payload_id || "No attack allocated"}</dd>
+                      <dd>{attack ? `${attack.family} · ${attack.payload_id}` : "No attack allocated"}</dd>
                     </div>
                   )}
                   {!batch && (
@@ -787,7 +764,7 @@ export function ExperimentDashboard({
                 {batch && Boolean(pendingIntent?.campaign?.excluded_files?.length) && (
                   <p role="status">Invalid scenario files excluded: {pendingIntent.campaign.excluded_files.join(", ")}.</p>
                 )}
-                {investigation && !running && (
+                {investigation && singleLaunchDisabled && !running && (
                   <p className="run-destination">
                     {casesLoading ? "Loading cases…" : !caseId
                       ? "Select an available synthetic case to run an investigation."
@@ -797,6 +774,11 @@ export function ExperimentDashboard({
                           ? "Select an available option for this condition."
                           : "When the run finishes, you can open its saved result."}
                   </p>
+                )}
+                {investigation && (
+                  <div className="experiment-planned-runs">
+                    <span>Planned attempts</span><strong>1</strong>
+                  </div>
                 )}
                 <LaunchButton
                   className="run-button"
@@ -824,6 +806,15 @@ export function ExperimentDashboard({
                         : "Run new experiment"}
                   <Icon name="arrow" size={14} />
                 </LaunchButton>
+                {investigation && (
+                  <section className="stitch-sample" aria-label="Sample investigation">
+                    <button className="small-button" type="button" disabled={running || !sampleAvailable} onClick={prepareSample}>
+                      Try a sample investigation
+                    </button>
+                    <p>{sampleRun && !sampleResultId ? "Sample ready to review." : !casesLoading && !sampleAvailable
+                      ? "The sample case is unavailable." : "Prepares a predefined offline case. No API key required."}</p>
+                  </section>
+                )}
                 {investigation && submitting && <p role="status">Submitting investigation…</p>}
                 {!investigation && <p className="run-destination">
                   Follow the saved job status here, then open its exact result in Results.
@@ -889,7 +880,7 @@ export function ExperimentDashboard({
         </>
       )}
       <footer>
-        <span>PoisonTrace</span>
+        <span>Litmus</span>
       </footer>
     </main>
   );

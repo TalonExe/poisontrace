@@ -24,12 +24,12 @@ export function LoginPage({ auth, onAuthenticated, notice }) {
         <div className="login-brand">
           <span className="logo">P</span>
           <div>
-            <strong>PoisonTrace</strong>
+            <strong>Litmus</strong>
             <small>Evidence dashboard</small>
           </div>
         </div>
         <div className="login-copy">
-          <h1>Sign in to PoisonTrace</h1>
+          <h1>Sign in to Litmus</h1>
           <p>Use your account to access the synthetic research workspace.</p>
         </div>
         <form className="login-form" onSubmit={submit}>
@@ -71,7 +71,7 @@ export function LoginPage({ auth, onAuthenticated, notice }) {
         <p className="demo-note">Synthetic research workspace. Ask your administrator for account details.</p>
       </div>
       <footer>
-        <span>PoisonTrace</span>
+        <span>Litmus</span>
       </footer>
     </main>
   );

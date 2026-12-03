@@ -1,9 +1,11 @@
 .activity-heading {
   flex-wrap: wrap;
   gap: 16px;
+  align-items: center;
 }
 
 .activity-controls,
+.activity-period-mode,
 .activity-period-nav,
 .activity-legend {
   display: flex;
@@ -12,16 +14,26 @@
   gap: 8px;
 }
 
+.activity-controls {
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  margin-bottom: 16px;
+  border-block: 1px solid var(--ec-border);
+}
+
 .activity-controls button {
   padding: 6px 12px;
   border: 1px solid var(--ec-border, #c8d0c2);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--ec-surface, #f8faf5);
 }
 
 .activity-controls button[aria-pressed="true"] {
-  background: #38644b;
-  color: white;
+  background: var(--ec-info-surface);
+  color: var(--ec-info);
+  border-color: var(--ec-series);
+  font-weight: 650;
 }
 
 .activity-controls button:disabled {
@@ -40,16 +52,24 @@
 .activity-totals,
 .activity-charts {
   display: grid;
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .activity-totals {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
 }
 
+.activity-totals .card {
+  grid-column: span 3;
+  padding: 16px;
+  min-height: 0;
+}
+
+.activity-totals :is(h2, p) { margin-bottom: 0; }
+
 .activity-charts {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
 }
 
 .activity-totals h2,
@@ -61,14 +81,25 @@
 .activity-totals strong {
   display: block;
   font-size: 1.9rem;
+  font-family: var(--ec-mono);
 }
 
-.activity-wide {
+.activity-charts > .activity-chart { grid-column: span 6; }
+
+.activity-charts > :first-child {
   grid-column: 1 / -1;
 }
 
 .activity-chart h2 {
   margin-bottom: 4px;
+}
+.activity-charts .activity-chart { min-height: 0; }
+
+.activity-empty {
+  padding: 12px;
+  margin: 14px 0 0;
+  border-radius: 8px;
+  background: var(--ec-surface-inset);
 }
 
 .activity-legend span {
@@ -104,7 +135,7 @@
   height: 150px;
   margin-bottom: 6px;
   border-bottom: 1px solid var(--ec-border, #c8d0c2);
-  background: repeating-linear-gradient(to top, transparent 0 29px, #89988125 29px 30px);
+  background: repeating-linear-gradient(to top, transparent 0 29px, var(--ec-border) 29px 30px);
 }
 
 .activity-stack button {
@@ -119,11 +150,11 @@
 
 .activity-completed,
 .activity-provider i {
-  background: #38644b;
+  background: var(--ec-series);
 }
 
 .activity-rerun {
-  background: #617644;
+  background: var(--ec-series-secondary);
 }
 
 .activity-provider {
@@ -138,7 +169,7 @@
 }
 
 .activity-provider > span:nth-child(2) {
-  background: #89988125;
+  background: var(--ec-surface-inset);
   border-radius: 3px;
 }
 
@@ -153,16 +184,17 @@
 }
 
 .activity-attempts-plot {
-  height: 180px;
+  height: clamp(190px, 25vw, 320px);
   margin-top: 12px;
 }
 
-.activity-attempt-bar {
+.activity-attempt-point {
   cursor: pointer;
 }
 
-.activity-attempt-bar:hover {
-  opacity: .8;
+.activity-attempt-point:hover {
+  stroke: var(--ec-text);
+  stroke-width: 2px;
 }
 
 .activity-results {
@@ -180,13 +212,26 @@
   min-height: 44px;
   padding: 6px 10px;
   border: 1px solid var(--ec-border);
-  border-radius: 6px;
+  border-radius: 4px;
   color: var(--ec-primary);
   font-size: .875rem;
   text-decoration: underline;
 }
 
-@media (max-width: 700px) {
-  .activity-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .activity-charts { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1440px) {
+  .activity-totals, .activity-charts { gap: 16px; }
+}
+
+@media (width < 1024px) {
+  .activity-totals .card { grid-column: span 6; }
+  .activity-charts > .activity-chart { grid-column: 1 / -1; }
+}
+
+@media (min-width: 360px) and (max-width: 650px) {
+  .activity-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-results a { height: 100%; line-height: 1.35; }
+}
+
+.activity-attempts-plot .recharts-cartesian-axis-tick-value {
+  font-family: var(--ec-mono);
 }

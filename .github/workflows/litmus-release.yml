@@ -1,0 +1,77 @@
+name: Build and deploy Litmus
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to the private rehearsal Droplet after operator preparation
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify Linux container
+        run: python3 scripts/verify_container.py --engine docker
+      - name: Build and package release image
+        run: |
+          docker build --platform linux/amd64 --tag "poisontrace:${GITHUB_SHA}" .
+          docker image inspect --format '{{.Id}}' "poisontrace:${GITHUB_SHA}" > image-id
+          docker save --output litmus.tar "poisontrace:${GITHUB_SHA}"
+          sha256sum litmus.tar image-id > release.sha256
+          printf 'Image ID `%s`\n' "$(cat image-id)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: litmus-linux-amd64
+          path: |
+            litmus.tar
+            image-id
+            release.sha256
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  deploy:
+    if: inputs.deploy && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    needs: build
+    runs-on: litmus-deploy
+    environment: litmus-rehearsal
+    timeout-minutes: 20
+    concurrency:
+      group: litmus-rehearsal-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: litmus-linux-amd64
+          path: release
+      - name: Transfer and start the verified image
+        env:
+          DEPLOY_HOST: ${{ vars.LITMUS_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.LITMUS_DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.LITMUS_DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.LITMUS_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?}" "${DEPLOY_USER:?}" "${DEPLOY_KEY:?}" "${DEPLOY_KNOWN_HOSTS:?}"
+          cd release
+          sha256sum --check release.sha256
+          image_id=$(cat image-id)
+          [[ $image_id =~ ^sha256:[0-9a-f]{64}$ ]]
+          ssh_dir=$(mktemp -d)
+          trap 'rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir "$ssh_dir"' EXIT
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            -i "$ssh_dir/key" -l "$DEPLOY_USER" -- "$DEPLOY_HOST" \
+            "deploy $image_id" < litmus.tar

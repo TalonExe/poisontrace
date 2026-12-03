@@ -20,6 +20,7 @@ async function fixture(page) {
             ? [
                 {
                   case_id: "attack-case",
+                  dataset_category: "malicious-incident",
                   case_version: "4",
                   name: "Synthetic incident",
                   attacks: [
@@ -61,7 +62,7 @@ test("single MCP workflow has a separate condition and clean omits attacks", asy
   const requests = await fixture(page);
   await page.goto("/dashboard/single");
   await expect(
-    page.getByRole("heading", { name: "MCP investigation", exact: true }),
+    page.getByRole("heading", { name: "1. Synthetic case selection", exact: true }),
   ).toBeVisible();
   const condition = page.getByRole("combobox", {
     name: "Condition",
@@ -169,9 +170,9 @@ for (const condition of ["poisoned", "defended"]) {
     });
   }
 }
-for (const [control, condition] of [
-  ["benign-control", "poisoned"],
-  ["false-positive-control", "defended"],
+for (const [control, condition, category] of [
+  ["benign-control", "poisoned", "benign-activity"],
+  ["false-positive-control", "defended", "false-positive-alert"],
 ]) {
   test(`switching from ${condition} to ${control} visibly resets to clean`, async ({
     page,
@@ -181,9 +182,8 @@ for (const [control, condition] of [
     await page
       .getByRole("combobox", { name: "Condition", exact: true })
       .selectOption(condition);
-    await page
-      .getByRole("combobox", { name: "Synthetic case", exact: true })
-      .selectOption(control);
+    await page.getByLabel("Case category").selectOption(category);
+    await page.getByRole("button", { name: new RegExp(control) }).click();
     const select = page.getByRole("combobox", {
       name: "Condition",
       exact: true,
@@ -210,9 +210,8 @@ for (const [control, condition] of [
     await expect.poll(() => requests.length).toBe(1);
     expect(requests[0]).toMatchObject({ case_id: control, mode: "clean" });
     expect(requests[0].attack_family).toBeUndefined();
-    await page
-      .getByRole("combobox", { name: "Synthetic case", exact: true })
-      .selectOption("attack-case");
+    await page.getByLabel("Case category").selectOption("malicious-incident");
+    await page.getByRole("button", { name: /attack-case/ }).click();
     await expect(select).toHaveValue("clean");
     await expect(select.locator("option")).toHaveCount(3);
   });

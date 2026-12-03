@@ -1,0 +1,295 @@
+:root[data-ui-design="overview"] {
+  --ec-canvas: #f0f4fa;
+  --ec-surface: #fff;
+  --ec-surface-raised: #fff;
+  --ec-surface-inset: #eaf0f8;
+  --ec-border: #d2dcea;
+  --ec-border-strong: #8596ac;
+  --ec-text: #162744;
+  --ec-text-muted: #465977;
+  --ec-text-subtle: #536581;
+  --ec-primary: #254bb4;
+  --ec-primary-strong: #193583;
+  --ec-info: #254bb4;
+  --ec-info-surface: #e6eeff;
+  --route-rail: #fff;
+  --route-active: #e2ebff;
+  --route-ink: #162744;
+  --route-muted: #465977;
+  --route-hover: #eaf0f8;
+  --route-rule: #d2dcea;
+  --preview-radius: 16px;
+  --preview-padding: 24px;
+  --preview-shadow: 0 2px 5px #1c33570a;
+}
+
+:root[data-ui-design="console"] {
+  --ec-canvas: #e4edec;
+  --ec-surface: #f7fbfa;
+  --ec-surface-raised: #fff;
+  --ec-surface-inset: #e5efed;
+  --ec-border: #becfcb;
+  --ec-border-strong: #728d88;
+  --ec-text: #172e2b;
+  --ec-text-muted: #3e5a56;
+  --ec-text-subtle: #4b6863;
+  --ec-primary: #006453;
+  --ec-primary-strong: #00483b;
+  --ec-info: #006453;
+  --ec-info-surface: #d6eeea;
+  --route-rail: #183633;
+  --route-active: #cceee3;
+  --preview-radius: 5px;
+  --preview-padding: 18px;
+  --preview-shadow: none;
+}
+
+:root[data-ui-design="studio"] {
+  --ec-canvas: #f7f0e6;
+  --ec-surface: #fffdf8;
+  --ec-surface-raised: #fffdf8;
+  --ec-surface-inset: #f1e7d9;
+  --ec-border: #dacdbb;
+  --ec-border-strong: #947e68;
+  --ec-text: #35271e;
+  --ec-text-muted: #634e3d;
+  --ec-text-subtle: #6c5849;
+  --ec-primary: #783454;
+  --ec-primary-strong: #572139;
+  --ec-info: #783454;
+  --ec-info-surface: #f6e5ed;
+  --route-rail: #efe3d4;
+  --route-active: #f1dce7;
+  --route-ink: #35271e;
+  --route-muted: #634e3d;
+  --route-hover: #e8d7cd;
+  --route-rule: #dacdbb;
+  --preview-radius: 2px;
+  --preview-padding: 28px;
+  --preview-shadow: 3px 3px 0 var(--ec-border);
+}
+
+[data-ui-design]:not([data-ui-design="current"]) {
+  --ec-focus: var(--ec-primary);
+}
+
+[data-ui-design]:not([data-ui-design="current"]) body {
+  background: var(--ec-canvas);
+}
+
+[data-ui-design]:not([data-ui-design="current"]) :is(.card, .session-list, .session-editor, .session-empty, .admin-list-panel, .admin-detail-panel, .campaign-history-panel, .campaign-breakdown-panel, .login-panel) {
+  background: var(--ec-surface);
+  border-radius: var(--preview-radius);
+  box-shadow: var(--preview-shadow);
+}
+
+[data-ui-design]:not([data-ui-design="current"]) .card {
+  padding: clamp(12px, 3vw, var(--preview-padding));
+}
+
+[data-ui-design]:not([data-ui-design="current"]) :is(.avatar, .session-mark) {
+  background: var(--ec-info-surface);
+}
+
+[data-ui-design]:not([data-ui-design="current"]) .workspace-navigation :is(a, button, summary) {
+  color: var(--ec-text-muted);
+}
+
+[data-ui-design]:not([data-ui-design="current"]) .workspace-navigation :is(a, button):is(:hover, [aria-current="page"], [data-status="active"]),
+[data-ui-design]:not([data-ui-design="current"]) .analyst-dashboard .workspace-navigation a[href="/activity"] {
+  background: var(--route-active);
+  color: var(--ec-primary);
+}
+
+[data-ui-design]:not([data-ui-design="current"]) .activity-totals .card {
+  min-height: 0;
+}
+
+[data-ui-design]:not([data-ui-design="current"]) .activity-totals strong {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui-design]:not([data-ui-design="current"]) .activity-controls button[aria-pressed="true"] {
+  background: var(--route-active);
+  color: var(--ec-primary-strong);
+  border-color: var(--ec-primary);
+}
+
+[data-ui-design="overview"] :is(.app-shell, .session-shell, .app-shell:has(.workspace-chrome)) {
+  width: 100%;
+  margin: 0;
+  padding: 0 clamp(16px, 4vw, 64px) 48px;
+}
+
+[data-ui-design="overview"] .workspace-chrome {
+  position: relative;
+  inset: auto;
+  width: auto;
+  height: auto;
+  margin: 0 calc(-1 * clamp(16px, 4vw, 64px)) 30px;
+  padding: 12px clamp(16px, 4vw, 64px) 0;
+  border-right: 0;
+  border-bottom: 1px solid var(--ec-border);
+}
+
+[data-ui-design="overview"] .workspace-chrome .authenticated-header {
+  flex-direction: row;
+  align-items: center;
+}
+
+[data-ui-design="overview"] .workspace-chrome .authenticated-user {
+  position: static;
+  flex-wrap: nowrap;
+  border: 0;
+  padding: 0;
+}
+
+[data-ui-design="overview"] .workspace-chrome .sign-out-button {
+  width: auto;
+}
+
+[data-ui-design="overview"] .workspace-navigation {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 4px;
+  margin: 10px 0;
+}
+
+[data-ui-design="overview"] .workspace-navigation > :is(a, button)::before {
+  display: none;
+}
+
+[data-ui-design="overview"] .activity-charts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-ui-design="overview"] .activity-charts > :first-child {
+  grid-column: 1 / -1;
+}
+
+[data-ui-design="overview"] .activity-wide {
+  grid-column: auto;
+}
+
+[data-ui-design="console"] .workspace-chrome :is(.brand strong, .brand small, .authenticated-user-copy, .profile-settings-button, .sign-out-button, .workspace-navigation a, .workspace-navigation button, .workspace-navigation summary) {
+  color: #e3f3ee;
+}
+
+[data-ui-design="console"] .workspace-chrome .authenticated-header {
+  --ec-text-muted: #c0d8d1;
+  --ec-primary: #b5eadb;
+  --ec-primary-strong: #fff;
+}
+
+[data-ui-design="console"] .workspace-chrome .logo {
+  --ec-primary: #006453;
+}
+
+[data-ui-design="console"] .workspace-chrome :is(.workspace-navigation a, .workspace-navigation button, .profile-settings-button):is(:hover, [aria-current="page"], [data-status="active"]),
+[data-ui-design="console"] .analyst-dashboard .workspace-chrome .workspace-navigation a[href="/activity"] {
+  color: #163f35;
+}
+
+[data-ui-design="console"] .workspace-chrome :focus-visible {
+  outline-color: #98f0d2;
+}
+
+[data-ui-design="console"] :is(.activity-totals, .activity-charts, .results-grid, .session-layout) {
+  gap: 12px;
+}
+
+[data-ui-design="console"] .activity-totals .card {
+  border-top: 3px solid var(--ec-border-strong);
+}
+
+[data-ui-design="console"] :is(.activity-totals h2, .activity-period-nav > span, .recorded-run strong) {
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+[data-ui-design="studio"] :is(.welcome h1, .session-heading h1, .login-copy h1, .admin-shell h1) {
+  font-family: Georgia, serif;
+  font-size: clamp(32px, 4vw, 54px);
+  font-weight: 400;
+  line-height: 1.08;
+}
+
+[data-ui-design="studio"] .activity-totals .card {
+  background: transparent !important;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: 6px;
+}
+
+[data-ui-design="studio"] .activity-totals strong {
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+
+[data-ui-design="studio"] .activity-chart {
+  border-top: 3px solid var(--ec-primary);
+}
+
+[data-ui-design="studio"] .login-panel {
+  border-top: 6px solid var(--ec-primary);
+}
+
+.ui-design-prototype {
+  position: sticky;
+  bottom: 8px;
+  z-index: 30;
+  width: fit-content;
+  margin: 12px 12px 12px auto;
+  padding: 6px 9px 6px 12px;
+  border: 1px solid #394651;
+  border-radius: 9px;
+  background: #17232e;
+  color: #fff;
+  font-size: 13px;
+}
+
+.ui-design-prototype label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ui-design-prototype select {
+  min-height: 36px;
+  padding-inline: 8px;
+  border: 1px solid #637889;
+  border-radius: 5px;
+  background: #263747;
+  color: #fff;
+  font: inherit;
+}
+
+@media (max-width: 700px) {
+  [data-ui-design="overview"] .activity-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-ui-design="overview"] .workspace-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-ui-design="overview"] .workspace-chrome .authenticated-header {
+    flex-wrap: wrap;
+  }
+}
+
+@media (min-width: 1121px) {
+  [data-ui-design="console"] .activity-charts {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+
+  [data-ui-design="studio"] .results-grid {
+    grid-template-columns: minmax(245px, .65fr) minmax(0, 1.35fr);
+  }
+
+  [data-ui-design="studio"] .activity-charts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

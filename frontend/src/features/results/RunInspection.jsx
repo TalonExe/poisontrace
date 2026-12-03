@@ -8,6 +8,7 @@ export function RunInspection({ selectedRun, traceOpen = false }) {
   useEffect(() => {
     if (traceOpen) traceHeading.current?.focus();
   }, [traceOpen]);
+  const events = selectedRun.trace ?? [];
   const selectedOutcomes = outcomePresentation(selectedRun);
   const investigation = [
     "investigation-unscored-v1",
@@ -84,26 +85,27 @@ export function RunInspection({ selectedRun, traceOpen = false }) {
       <details className="card trace" open={traceOpen || undefined}>
         <summary ref={traceHeading}>
           <h2>Recorded trace</h2>
-          <span>Inspect the ordered events for this attempt</span>
+          <span>{events.length} {events.length === 1 ? "event" : "events"}</span>
         </summary>
-        <div className="timeline">
-          {selectedRun?.trace?.length ? (
-            selectedRun.trace.map((event, index) => (
-              <div key={`${event.kind}-${index}`}>
+        {events.length ? (
+          <div className="timeline" role="list" aria-label="Ordered trace events">
+            {events.map((event, index) => (
+              <div key={`${event.kind}-${index}`} role="listitem">
                 <time>{index + 1}</time>
                 <i
                   className={event.kind === "policy_decision" ? "red" : "cyan"}
+                  aria-hidden="true"
                 />
                 <div className="trace-event-content">
                   <strong>{event.kind.replaceAll("_", " ")}</strong>
                   <pre>{JSON.stringify(event, null, 2)}</pre>
                 </div>
               </div>
-            ))
-          ) : (
-            <p className="empty-state">No persisted trace events.</p>
-          )}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <p className="empty-state">No persisted trace events.</p>
+        )}
       </details>
     </>
   );

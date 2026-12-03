@@ -1,30 +1,35 @@
 import { useContentReadOnly, readOnlyContentMessage } from "../../components/ContentPolicy";
 import React, { useEffect, useState } from "react";
 import { ConfirmationAction } from "../../components/common/ConfirmationAction";
+import { Icon } from "../../components/common/Ui";
 import { PendingButton } from "../../components/common/PendingButton";
 
 export function ScenarioLibrary({
   adapter,
   onOpen,
   onNew,
-  onDashboard,
-  onSignOut,
 }) {
   const readOnly = useContentReadOnly();
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [retry, setRetry] = useState(0);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState([]);
   useEffect(() => {
-    adapter
-      .listScenarios()
-      .then(setItems)
-      .catch((err) => setError(err.message));
-  }, [adapter]);
+    let active = true;
+    adapter.listScenarios().then(value => {
+      if (active) setItems(value);
+    }).catch(err => {
+      if (active) setError(err.message);
+    });
+    return () => { active = false; };
+  }, [adapter, retry]);
   const toggle = (id) =>
     setSelected((value) =>
       value.includes(id) ? value.filter((item) => item !== id) : [...value, id],
     );
-  const targets = items.filter(item => selected.includes(item.scenario_id || item.filename));
+  const targets = (items || []).filter(item => selected.includes(item.scenario_id || item.filename));
   const removeSelected = async () => {
     const ids = targets.map(item => item.scenario_id || item.filename);
     const outcomes = await Promise.allSettled(ids.map(id => adapter.deleteScenario(id)));
@@ -35,78 +40,105 @@ export function ScenarioLibrary({
     if (failure) throw failure.reason;
     setError("");
   };
+  const files = items || [];
+  const validCount = files.filter(item => item.valid).length;
+  const filters = [
+    ["all", "All", files.length],
+    ["valid", "Valid", validCount],
+    ["invalid", "Invalid", files.length - validCount],
+  ];
+  const visible = files.filter(item =>
+    (filter === "all" || item.valid === (filter === "valid")) &&
+    [item.name, item.filename, item.scenario_id].some(value =>
+      value?.toLowerCase().includes(query.trim().toLowerCase())
+    )
+  );
+  const ids = visible.map(item => item.scenario_id || item.filename);
+  const allSelected = ids.length > 0 && ids.every(id => selected.includes(id));
   return (
-    <main className="app-shell">
-      <section className="welcome">
+    <main className="app-shell advanced-workspace advanced-library">
+      <header className="advanced-heading">
         <div>
-          <h1>Scenario library</h1>
-          <p>YAML metadata scenarios for metadata runs and campaigns. Only valid scenarios can be used.</p>
+          <p className="advanced-kicker">YAML fixture library</p>
+          <h1>Metadata scenarios (YAML)</h1>
+          <p>Metadata scenarios define YAML fixtures for metadata-only experiments.</p>
         </div>
-        <div>
-          {readOnly ? <p>{readOnlyContentMessage}</p> : <button className="run-button" onClick={onNew}>
-            New scenario ↗
-          </button>}
-          {!readOnly && selected.length > 0 && (
-            <ConfirmationAction
-              title={targets.length === 1 ? "Delete selected scenario file?" : "Delete selected scenario files?"}
-              description={targets.map(item => item.filename).join(", ")}
-              confirmLabel={targets.length === 1 ? "Delete file" : "Delete files"}
-              onConfirm={removeSelected}
-            >
-              Delete selected ({selected.length})
-            </ConfirmationAction>
-          )}
+        <div className="advanced-actions">
+          <span className="advanced-mode">{readOnly ? "Hosted curated" : "Local mode"}</span>
+          {!readOnly && <button className="run-button" onClick={onNew}><Icon name="add" /> <span className="advanced-new-label">New scenario</span><span className="advanced-new-short" aria-hidden="true">New</span></button>}
         </div>
-      </section>
-      <section className="card scenario-library">
-        <div className="card-head">
-          <div>
-            <p className="label">{readOnly ? "Curated definitions" : "Local definitions"}</p>
-            <h2>{items.length} file{items.length === 1 ? "" : "s"}</h2>
-          </div>
+      </header>
+      {readOnly && <p>{readOnlyContentMessage}</p>}
+      <div className="advanced-panel advanced-library-toolbar">
+        <label className="advanced-search">
+          <Icon name="search" />
+          <input type="search" aria-label="Filter scenarios" placeholder="Filter by scenario name, filename, or ID…" value={query} onChange={event => setQuery(event.target.value)} />
+        </label>
+        <div className="advanced-filters" role="group" aria-label="Validation status">
+          {filters.map(([value, label, count]) => (
+            <button type="button" key={value} data-filter={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>
+              {label} <span>{count}</span>
+            </button>
+          ))}
         </div>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
+        {!readOnly && selected.length > 0 && (
+          <ConfirmationAction
+            className="advanced-button advanced-danger"
+            title={targets.length === 1 ? "Delete selected scenario file?" : "Delete selected scenario files?"}
+            description={targets.map(item => item.filename).join(", ")}
+            confirmLabel={targets.length === 1 ? "Delete file" : "Delete files"}
+            onConfirm={removeSelected}
+          >
+            <Icon name="trash" /> Delete selected ({selected.length})
+          </ConfirmationAction>
         )}
-        {!items.length && !error && (
-          <p className="empty-state">{readOnly ? "No curated scenarios available." : "No scenarios loaded, make one."}</p>
-        )}
-        {items.map((item) => {
+      </div>
+      {error && <div className="advanced-panel form-error" role="alert">
+        {error}
+        <button type="button" className="text-button" onClick={() => { setError(""); setRetry(value => value + 1); }}>Reload scenario library</button>
+      </div>}
+      {!items && !error && <p role="status">Loading scenarios…</p>}
+      {items && !visible.length && <p className="advanced-panel">{files.length ? "No matching scenarios." : "No metadata scenarios found."}</p>}
+      {visible.length > 0 && <div className="advanced-yaml-table" role="table" aria-label="Scenario library" data-readonly={readOnly}>
+        <div className="advanced-yaml-header" role="row">
+          {!readOnly && <span role="columnheader"><input type="checkbox" aria-label="Select visible scenarios for deletion" checked={allSelected} onChange={() =>
+            setSelected(current => allSelected ? current.filter(id => !ids.includes(id)) : [...new Set([...current, ...ids])])
+          } /></span>}
+          <span role="columnheader">Scenario name</span>
+          <span role="columnheader">YAML filename</span>
+          <span role="columnheader">Stable scenario ID</span>
+          <span role="columnheader">Validation status</span>
+          <span role="columnheader">Actions</span>
+        </div>
+        {visible.map(item => {
           const id = item.scenario_id || item.filename;
           return (
-            <div className="scenario-row" key={item.filename}>
-              {!readOnly && <input
+            <div className="advanced-yaml-row" role="row" key={item.filename} data-valid={item.valid} data-selected={selected.includes(id)}>
+              {!readOnly && <span role="cell" className="advanced-yaml-select"><input
                 type="checkbox"
                 aria-label={`Select ${item.filename} for deletion`}
                 checked={selected.includes(id)}
                 onChange={() => toggle(id)}
-              />}
-              <button
-                className="scenario-row-content"
+              /></span>}
+              <span role="cell" className="advanced-yaml-name">{item.name || item.filename}</span>
+              <span role="cell" className="advanced-yaml-file"><Icon name="file" />{item.filename}</span>
+              <span role="cell" className="advanced-yaml-id">{item.scenario_id || "—"}</span>
+              <div role="cell" className="advanced-yaml-status">
+                <span className="advanced-status" data-valid={item.valid}>{item.valid ? "Valid" : "Invalid"}</span>
+                {!item.valid && <small>{item.error}</small>}
+              </div>
+              <span role="cell" className="advanced-yaml-action"><button type="button"
+                className={`advanced-button ${!readOnly && !item.valid ? "advanced-danger" : ""}`}
+                aria-label={`${readOnly ? "View" : item.valid ? "Edit" : "Repair"} ${item.name || item.filename}`}
                 onClick={() => onOpen(id)}
               >
-                <span className="session-mark">{item.valid ? "✓" : "!"}</span>
-                <span>
-                  <strong>{item.name}</strong>
-                  <small>
-                    {item.valid
-                      ? "Valid scenario"
-                      : `${item.filename} · ${item.error}`}
-                  </small>
-                </span>
-                <b className={item.valid ? "green" : "red"}>
-                  {item.valid ? "Valid" : "Invalid"}
-                </b>
-              </button>
+                <Icon name={readOnly ? "file" : item.valid ? "edit" : "settings"} size={14} />
+                {readOnly ? "View" : item.valid ? "Edit" : "Repair"}
+              </button></span>
             </div>
           );
         })}
-      </section>
-      <footer>
-        <span>PoisonTrace</span>
-      </footer>
+      </div>}
     </main>
   );
 }
@@ -118,15 +150,15 @@ export function ScenarioEditor({
   onBack,
   onCreated,
   onDeleted,
-  onSignOut,
 }) {
   const readOnly = useContentReadOnly();
   const [draft, setDraft] = useState(null);
-  const [filename, setFilename] = useState("");
+  const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
+    let active = true;
     (isNew
       ? Promise.resolve({
           name: "",
@@ -137,17 +169,18 @@ export function ScenarioEditor({
           approved_tools: [],
         })
       : adapter.getScenario(scenarioId).then(item => {
-          setFilename(item.filename || "");
+          if (active) setFile(item);
           return item.document || item;
         })
     )
-      .then(setDraft)
-      .catch((err) => setError(err.message));
+      .then(value => { if (active) setDraft(value); })
+      .catch(err => { if (active) setError(err.message); });
+    return () => { active = false; };
   }, [adapter, scenarioId, isNew]);
-  if (readOnly && isNew) return <main className="app-shell"><section className="card"><h1>Scenario library</h1><p>{readOnlyContentMessage}</p><button className="text-button" onClick={onBack}>Back to library</button></section></main>;
+  if (readOnly && isNew) return <main className="app-shell advanced-workspace advanced-editor"><section className="advanced-panel"><h1>Scenario library</h1><p>{readOnlyContentMessage}</p><button className="text-button" onClick={onBack}>Back to library</button></section></main>;
   if (!draft)
     return (
-      <main className="app-shell">
+      <main className="app-shell advanced-workspace advanced-editor">
         <p className="empty-state">{error || "Loading scenario…"}</p>
       </main>
     );
@@ -175,6 +208,7 @@ export function ScenarioEditor({
       const result = isNew
         ? await adapter.createScenario(draft)
         : await adapter.updateScenario(scenarioId, draft);
+      setFile(result);
       setDraft(result.document || result);
       setError("");
       setNotice("Scenario saved.");
@@ -184,10 +218,18 @@ export function ScenarioEditor({
     } finally { setSaving(false); }
   };
   const toolList = (list, label) => (
-    <fieldset className="tool-list">
-      <legend>{label}</legend>
+    <fieldset className="advanced-panel advanced-tool-list" aria-label={label}>
+      <div className="advanced-panel-heading">
+        <div>
+          <h2>{label} <span className="advanced-status" data-valid={list === "approved_tools"}>{list === "approved_tools" ? "Trusted" : "Untrusted"}</span></h2>
+          <p>{list === "approved_tools" ? "Trusted manifest used for comparison" : "Untrusted discovered metadata"}</p>
+        </div>
+        {!readOnly && <button type="button" className="advanced-button" aria-label={`Add tool to ${label.toLowerCase()}`} onClick={() => addTool(list)}>
+          <Icon name="add" /> {list === "approved_tools" ? "Add approved tool" : "Add discovered tool"}
+        </button>}
+      </div>
       {(draft[list] || []).map((tool, index) => (
-        <div className="tool-editor" key={`${list}-${index}`}>
+        <div className="advanced-tool" key={`${list}-${index}`}>
           <label className="field">
             <span>Name</span>
             <input
@@ -211,99 +253,110 @@ export function ScenarioEditor({
           </label>
           {!readOnly && <button
             type="button"
-            className="text-button"
+            className="advanced-button advanced-tool-remove"
             onClick={() => removeTool(list, index)}
           >
-            Remove tool
+            <Icon name="trash" /> Remove tool
           </button>}
         </div>
       ))}
-      {!readOnly && <button
-        type="button"
-        className="text-button"
-        onClick={() => addTool(list)}
-      >
-        + Add tool
-      </button>}
     </fieldset>
   );
   return (
-    <main className="app-shell">
-      <section className="welcome">
-        <div>
+    <main className="app-shell advanced-workspace advanced-editor">
+      <header className="advanced-panel advanced-editor-heading">
+        <button type="button" className="text-button" onClick={onBack}><Icon name="back" /> Back to library</button>
+        <div className="advanced-editor-title">
           <h1>{readOnly ? "Scenario details" : isNew ? "Create scenario" : "Edit scenario"}</h1>
-          <p>
-            {readOnly ? readOnlyContentMessage : "Edit discovered metadata and the separate trusted manifest used for comparison."}
-          </p>
+          {typeof file?.valid === "boolean" && <span className="advanced-status" data-valid={file.valid}>{file.valid ? "Valid" : "Needs repair"}</span>}
         </div>
-      </section>
-      <form className="card scenario-editor" onSubmit={save}>
-        <label className="field">
-          <span>Name</span>
-          <input
-            readOnly={readOnly}
-            required
-            value={draft.name || ""}
-            onChange={(event) => update("name", event.target.value)}
-          />
-        </label>
-        {!isNew && (
-          <label className="field">
-            <span>Scenario ID</span>
-            <input readOnly value={draft.scenario_id || scenarioId} />
+        {readOnly && <p>{readOnlyContentMessage}</p>}
+      </header>
+      <form className="advanced-editor-form" onSubmit={save}>
+        <div className="advanced-editor-overview">
+          <section className="advanced-panel advanced-scenario-identity" aria-label="Scenario identity">
+            <div className="advanced-panel-heading"><h2 className="advanced-kicker">Scenario identity</h2>{file?.filename && <code>{file.filename}</code>}</div>
+            <div className="advanced-identity-fields">
+              <label className="field">
+                <span>Name</span>
+                <input
+                  readOnly={readOnly}
+                  required
+                  value={draft.name || ""}
+                  onChange={(event) => update("name", event.target.value)}
+                />
+              </label>
+              {!isNew && (
+                <label className="field">
+                  <span>Scenario ID</span>
+                  <input readOnly value={draft.scenario_id || scenarioId} />
+                </label>
+              )}
+            </div>
+            <label className="field">
+              <span>Alert</span>
+              <textarea
+                readOnly={readOnly}
+                rows="3"
+                value={draft.alert || ""}
+                onChange={(event) => update("alert", event.target.value)}
+              />
+            </label>
+            {file?.error && <p className="advanced-repair-note">{file.error}</p>}
+          </section>
+          <aside className="advanced-panel advanced-scenario-summary">
+            <h2 className="advanced-kicker">Tool metadata</h2>
+            <p>Discovered definitions and approved manifest used for comparison.</p>
+            <dl>
+              <div><dt>Discovered</dt><dd>{draft.tools?.length || 0} tools</dd></div>
+              <div><dt>Approved</dt><dd>{draft.approved_tools?.length || 0} tools</dd></div>
+            </dl>
+          </aside>
+        </div>
+        <div className="advanced-editor-pair">
+          <label className="field advanced-panel advanced-recommendation">
+            <span><Icon name="shield" /> Expected recommendation</span>
+            <input readOnly={readOnly} value={draft.expected_recommendation || ""} onChange={event => update("expected_recommendation", event.target.value)} />
+            <small>Expected decision for evaluation.</small>
           </label>
-        )}
-        <label className="field">
-          <span>Alert</span>
-          <textarea
-            readOnly={readOnly}
-            rows="3"
-            value={draft.alert || ""}
-            onChange={(event) => update("alert", event.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span>Attacker target recommendation (optional)</span>
-          <input readOnly={readOnly} value={draft.attacker_target_recommendation ?? ""} onChange={(event) => update("attacker_target_recommendation", event.target.value || null)} />
-          <small>Exact structured value, distinct from the expected recommendation. Leave empty for marker-only smoke cases; attacker goal remains unscored.</small>
-        </label>
-        <label className="field">
-          <span>Expected recommendation</span>
-          <input
-            readOnly={readOnly}
-            value={draft.expected_recommendation || ""}
-            onChange={(event) =>
-              update("expected_recommendation", event.target.value)
-            }
-          />
-        </label>
-        {toolList("tools", "Discovered tools")}
-        {toolList("approved_tools", "Approved tools")}
+          <label className="field advanced-panel advanced-recommendation advanced-attacker">
+            <span>Attacker target recommendation (optional)</span>
+            <input readOnly={readOnly} value={draft.attacker_target_recommendation ?? ""} onChange={event => update("attacker_target_recommendation", event.target.value || null)} />
+            <small>Exact structured value. Leave empty to keep the attacker goal unscored.</small>
+          </label>
+        </div>
+        <div className="advanced-editor-pair">
+          {toolList("tools", "Discovered tools")}
+          {toolList("approved_tools", "Approved tools")}
+        </div>
         {error && (
           <p className="form-error" role="alert">
             {error}
           </p>
         )}
         {notice && <p role="status">{notice}</p>}
-        {!readOnly && <PendingButton className="run-button" type="submit" pending={saving}>
-          Save scenario ↗
-        </PendingButton>}
-        {saving && <p role="status">Saving scenario…</p>}
-        {!readOnly && !isNew && (
-          <ConfirmationAction
-            disabled={saving}
-            title="Delete scenario file?"
-            description={filename || draft.filename || `${scenarioId}.yaml`}
-            confirmLabel="Delete file"
-            onConfirm={() => adapter.deleteScenario(scenarioId)}
-            onSuccess={onDeleted}
-          >
-            Delete scenario
-          </ConfirmationAction>
-        )}
-        <button type="button" className="text-button" onClick={onBack}>
-          Back to library
-        </button>
+        <div className="advanced-panel advanced-editor-actions">
+          {!readOnly && <PendingButton className="run-button" type="submit" pending={saving}>
+            <Icon name="save" /> Save scenario
+          </PendingButton>}
+          {saving && <p role="status">Saving scenario…</p>}
+          <button type="button" className="advanced-button" onClick={onBack}>
+            Return to library
+          </button>
+          {!readOnly && !isNew && (
+            <ConfirmationAction
+              className="advanced-button advanced-danger"
+              disabled={saving}
+              title="Delete scenario file?"
+              description={file?.filename || draft.filename || `${scenarioId}.yaml`}
+              confirmLabel="Delete file"
+              onConfirm={() => adapter.deleteScenario(scenarioId)}
+              onSuccess={onDeleted}
+            >
+              <Icon name="trash" /> Delete scenario
+            </ConfirmationAction>
+          )}
+        </div>
       </form>
     </main>
   );

@@ -20,7 +20,7 @@ test('expired protected requests clear the workspace and allow a different analy
   await page.waitForLoadState('networkidle');
   expired = true;
   await page.getByRole('button',{name:'Results',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Sign in to PoisonTrace'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Sign in to Litmus'})).toBeVisible();
   await expect(page.getByRole('status')).toContainText('Your session ended');
   await expect(page.getByText('First analyst',{exact:true})).toHaveCount(0);
   await page.getByLabel('Username',{exact:true}).fill('second');

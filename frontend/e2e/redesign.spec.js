@@ -48,24 +48,6 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("closing a new session leaves saved configurations unchanged", async ({
-  page,
-}) => {
-  await page.goto("/sessions");
-  await expect(
-    page.getByRole("heading", { name: "Settings", exact: true }),
-  ).toBeVisible();
-  const count = await page.locator(".session-row").count();
-  await page
-    .getByRole("button", { name: "New configuration", exact: true })
-    .click();
-  await page.getByLabel("Configuration name").fill("Unsaved draft");
-  await page.getByRole("button", { name: "Close editor" }).click();
-  await expect(page.locator(".session-row")).toHaveCount(count);
-  await page.reload();
-  await expect(page.getByText("Unsaved draft")).toHaveCount(0);
-});
-
 test("recorded-run selection updates the inspected evidence", async ({
   page,
 }) => {
@@ -82,7 +64,7 @@ test("recorded-run selection updates the inspected evidence", async ({
   await page.locator(".workspace-navigation summary").click();
   await page.getByRole("button", { name: "Metadata scenarios (YAML)", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Scenario library", exact: true }),
+    page.getByRole("heading", { name: "Metadata scenarios (YAML)", exact: true }),
   ).toBeVisible();
 });
 
@@ -102,4 +84,62 @@ test("mobile navigation remains available without an off-screen drawer", async (
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("sidebar folds, preserves navigation and remembers the preference", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/dashboard");
+  const navigation = page.getByRole("navigation", { name: "Workspace navigation" });
+  const main = page.getByRole("main");
+  const toggle = page.getByRole("button", { name: /sidebar/i });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const rail = page.locator(".workspace-chrome");
+  const railWidth = await rail.evaluate(element => element.offsetWidth);
+  expect(railWidth).toBe(208);
+  const navigationWidth = await navigation.evaluate(element => element.clientWidth);
+  await navigation.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(page).toHaveURL(/\/activity$/);
+  expect(await rail.evaluate(element => element.offsetWidth)).toBe(railWidth);
+  await navigation.getByRole("button", { name: "Experiment", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect(await rail.evaluate(element => element.offsetWidth)).toBe(railWidth);
+  const expandedWidth = await main.evaluate((element) => element.clientWidth);
+  await toggle.focus();
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+  expect(await rail.evaluate(element => element.offsetWidth)).toBe(68);
+  expect(await main.evaluate((element) => element.clientWidth)).toBeGreaterThan(expandedWidth);
+  await navigation.getByRole("button", { name: "Results", exact: true }).click();
+  await expect(page).toHaveURL(/\/results\/groups$/);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await page.screenshot({ path: "../.scratch/sidebar-folded-desktop.png" });
+  const breadcrumbs = page.getByRole("navigation", { name: "Breadcrumbs" });
+  await expect(breadcrumbs.getByText("Results", { exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Litmus dashboard" })).toBeVisible();
+  await breadcrumbs.getByRole("link", { name: "Workspace" }).press("Enter");
+  await expect(page).toHaveURL(/\/activity$/);
+  await expect(breadcrumbs.getByText("Dashboard", { exact: true })).toHaveAttribute("aria-current", "page");
+  await navigation.locator("summary").click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await navigation.getByRole("button", { name: "Metadata scenarios (YAML)" }).click();
+  await expect(page).toHaveURL(/\/scenarios$/);
+  await expect(navigation.locator(".advanced-navigation")).toHaveJSProperty("open", true);
+  expect(await rail.evaluate(element => element.offsetWidth)).toBe(railWidth);
+  expect(await navigation.evaluate(element => element.clientWidth)).toBe(navigationWidth);
+  const researchLink = navigation.getByRole("button", { name: /MCP research case/ });
+  await researchLink.press("Enter");
+  await expect(page).toHaveURL(/\/research-cases$/);
+  await expect(researchLink).toBeFocused();
+  await expect(navigation.locator(".advanced-navigation")).toHaveJSProperty("open", true);
+  expect(await rail.evaluate(element => element.offsetWidth)).toBe(railWidth);
+  await toggle.click();
+  expect(await navigation.getByRole("button", { name: "Settings" }).evaluate((element) => element.clientWidth)).toBeGreaterThan(35);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(navigation).toBeHidden();
+  await page.screenshot({ path: "../.scratch/sidebar-folded-mobile.png" });
+  await toggle.press("Enter");
+  await expect(navigation.getByRole("button", { name: "Settings" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

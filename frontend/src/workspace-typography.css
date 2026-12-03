@@ -1,0 +1,56 @@
+:root {
+  --workspace-headline-size: 28px;
+  --workspace-title-size: 19px;
+  --workspace-body-size: 15px;
+  --workspace-label-size: 13px;
+}
+
+body {
+  font-size: var(--workspace-body-size);
+  line-height: 1.5;
+}
+
+#root :is(h1, h2, h3) { overflow-wrap: anywhere; }
+
+#root h1 {
+  font-size: var(--workspace-headline-size);
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+
+#root :is(h2, h3),
+.confirmation-dialog :is(h2, h3) {
+  font-size: var(--workspace-title-size);
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -.015em;
+}
+
+.confirmation-dialog p,
+#root :is(p, .field input, .field select, .field textarea, .login-form input, .advanced-yaml-name, .advanced-search input) {
+  font-size: var(--workspace-body-size);
+  line-height: 1.5;
+}
+
+#root :is(
+  small, .label, .date, .eyebrow, .workspace-location, .workspace-navigation a,
+  .workspace-navigation button, .workspace-navigation summary, .sign-out-button,
+  .run-button, .text-button, .small-button, .field > span, .login-form label,
+  .admin-detail-panel label, .advanced-kicker, .advanced-kicker h3, .advanced-mode,
+  .advanced-filters button, .advanced-button, .advanced-yaml-header, .advanced-status,
+  .advanced-version-note, .advanced-json-status, .advanced-repair-note, .advanced-decision legend,
+  .advanced-decision label > span, .advanced-evidence summary, .advanced-tool-list .advanced-panel-heading p
+) {
+  font-size: var(--workspace-label-size);
+  line-height: 1.5;
+}
+
+#root :is(.advanced-code, .advanced-case-option small, .advanced-yaml-file, .advanced-yaml-id, .advanced-yaml-status small) {
+  font-size: var(--workspace-label-size);
+}
+
+.confirmation-dialog :is(.text-button, .small-button) {
+  font-size: var(--workspace-label-size);
+  line-height: 1.5;
+}

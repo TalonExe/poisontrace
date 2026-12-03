@@ -106,6 +106,7 @@ for (const [provider, model] of [
             },
             {
               case_id: "synthetic-control",
+              dataset_category: "benign-activity",
               case_version: "2",
               name: "Synthetic clean control",
               attacks: [],
@@ -135,7 +136,8 @@ for (const [provider, model] of [
     ).toContainText(model || "scripted-soc-v2");
     await page.getByLabel("Group repeats").fill("2");
     if (provider === "scripted") {
-      await page.getByLabel("Group case").selectOption("synthetic-control");
+      await page.getByLabel("Case category").selectOption("benign-activity");
+      await page.getByRole("button", { name: /synthetic-control/ }).click();
       for (const name of ["poisoned", "defended"]) {
         await expect(
           page.getByRole("checkbox", { name, exact: true }),

@@ -34,6 +34,7 @@ test("analyst reviews period activity and opens the matching saved results", asy
   await page.goto("/login");
   await expect(page).toHaveURL(/\/activity$/);
   await expect(page.getByRole("heading", { name: "Analyst dashboard" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "New experiment" })).toHaveAttribute("href", "/dashboard");
   await expect(page.getByText("Your investigation activity · Asia/Kuala_Lumpur")).toBeVisible();
   await expect(page.getByText("In progress")).toBeVisible();
   const chart = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Saved attempts over time" }) });
@@ -71,14 +72,14 @@ test("analyst reviews period activity and opens the matching saved results", asy
   await expect(page).toHaveURL(monthResults);
   await expect(page.getByRole("button", { name: /EXP-022/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /EXP-011/ })).toHaveCount(0);
-  await page.getByRole("link", { name: "PoisonTrace dashboard", exact: true }).click();
+  await page.getByRole("link", { name: "Litmus dashboard", exact: true }).click();
   await page.getByRole("button", { name: /Scripted.*1/ }).click();
   await expect(page.getByText("Attempts by Scripted")).toBeVisible();
   await expect(page.getByRole("button", { name: /EXP-011/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /EXP-022/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Clear dashboard filter" }).click();
   await expect(page.getByRole("button", { name: /EXP-022/ })).toBeVisible();
-  await page.getByRole("link", { name: "PoisonTrace dashboard", exact: true }).click();
+  await page.getByRole("link", { name: "Litmus dashboard", exact: true }).click();
   await expect(page).toHaveURL(/\/activity$/);
   await page.getByRole("button", { name: /2 reruns submitted/ }).click();
   await expect(page.getByText("2 matching records")).toBeVisible();

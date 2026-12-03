@@ -1,22 +1,12 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-12T07:37:32.894599+00:00",
+  "generatedAt": "2026-11-27T13:22:43.825647+00:00",
   "title": "Design System: PoisonTrace",
   "extensions": {
     "colorMeta": {
       "canvas": {
         "role": "neutral",
-        "displayName": "Canvas",
-        "tonalRamp": [
-          "oklch(15% 0 80)",
-          "oklch(26% 0 80)",
-          "oklch(38% 0 80)",
-          "oklch(49% 0 80)",
-          "oklch(61% 0 80)",
-          "oklch(73% 0 80)",
-          "oklch(85% 0 80)",
-          "oklch(95% 0 80)"
-        ]
+        "displayName": "Canvas"
       },
       "surface": {
         "role": "neutral",
@@ -48,115 +38,35 @@
       },
       "surface-inset": {
         "role": "neutral",
-        "displayName": "Surface inset",
-        "tonalRamp": [
-          "oklch(15% .015 83)",
-          "oklch(26% .025 83)",
-          "oklch(38% .035 83)",
-          "oklch(49% .045 83)",
-          "oklch(61% .04 83)",
-          "oklch(73% .03 83)",
-          "oklch(85% .02 83)",
-          "oklch(95% .005 83)"
-        ]
+        "displayName": "Surface inset"
       },
       "border": {
         "role": "neutral",
-        "displayName": "Border",
-        "tonalRamp": [
-          "oklch(15% .015 88)",
-          "oklch(26% .025 88)",
-          "oklch(38% .035 88)",
-          "oklch(49% .045 88)",
-          "oklch(61% .04 88)",
-          "oklch(73% .03 88)",
-          "oklch(85% .02 88)",
-          "oklch(95% .005 88)"
-        ]
+        "displayName": "Border"
       },
       "border-strong": {
         "role": "neutral",
-        "displayName": "Border strong",
-        "tonalRamp": [
-          "oklch(15% .015 91)",
-          "oklch(26% .025 91)",
-          "oklch(38% .035 91)",
-          "oklch(49% .045 91)",
-          "oklch(61% .04 91)",
-          "oklch(73% .03 91)",
-          "oklch(85% .02 91)",
-          "oklch(95% .005 91)"
-        ]
+        "displayName": "Border strong"
       },
       "text": {
         "role": "neutral",
-        "displayName": "Text",
-        "tonalRamp": [
-          "oklch(15% .015 102)",
-          "oklch(26% .025 102)",
-          "oklch(38% .035 102)",
-          "oklch(49% .045 102)",
-          "oklch(61% .04 102)",
-          "oklch(73% .03 102)",
-          "oklch(85% .02 102)",
-          "oklch(95% .005 102)"
-        ]
+        "displayName": "Text"
       },
       "text-muted": {
         "role": "neutral",
-        "displayName": "Text muted",
-        "tonalRamp": [
-          "oklch(15% .015 96)",
-          "oklch(26% .025 96)",
-          "oklch(38% .035 96)",
-          "oklch(49% .045 96)",
-          "oklch(61% .04 96)",
-          "oklch(73% .03 96)",
-          "oklch(85% .02 96)",
-          "oklch(95% .005 96)"
-        ]
+        "displayName": "Text muted"
       },
       "text-subtle": {
         "role": "neutral",
-        "displayName": "Text subtle",
-        "tonalRamp": [
-          "oklch(15% .015 98)",
-          "oklch(26% .025 98)",
-          "oklch(38% .035 98)",
-          "oklch(49% .045 98)",
-          "oklch(61% .04 98)",
-          "oklch(73% .03 98)",
-          "oklch(85% .02 98)",
-          "oklch(95% .005 98)"
-        ]
+        "displayName": "Text subtle"
       },
       "primary": {
         "role": "primary",
-        "displayName": "Primary",
-        "tonalRamp": [
-          "oklch(15% .025 310)",
-          "oklch(26% .06 310)",
-          "oklch(38% .10 310)",
-          "oklch(49% .13 310)",
-          "oklch(61% .12 310)",
-          "oklch(73% .09 310)",
-          "oklch(85% .05 310)",
-          "oklch(95% .015 310)"
-        ]
+        "displayName": "Primary"
       },
       "primary-strong": {
         "role": "primary",
-        "displayName": "Primary strong",
-        "tonalRamp": [
-          "oklch(15% .015 275)",
-          "oklch(26% .025 275)",
-          "oklch(38% .035 275)",
-          "oklch(49% .045 275)",
-          "oklch(61% .04 275)",
-          "oklch(73% .03 275)",
-          "oklch(85% .02 275)",
-          "oklch(95% .005 275)"
-        ]
+        "displayName": "Primary strong"
       },
       "primary-ink": {
         "role": "primary",
@@ -174,31 +84,11 @@
       },
       "info": {
         "role": "secondary",
-        "displayName": "Info",
-        "tonalRamp": [
-          "oklch(15% .025 295)",
-          "oklch(26% .06 295)",
-          "oklch(38% .10 295)",
-          "oklch(49% .13 295)",
-          "oklch(61% .12 295)",
-          "oklch(73% .09 295)",
-          "oklch(85% .05 295)",
-          "oklch(95% .015 295)"
-        ]
+        "displayName": "Info"
       },
       "info-surface": {
         "role": "neutral",
-        "displayName": "Info surface",
-        "tonalRamp": [
-          "oklch(15% .015 274)",
-          "oklch(26% .025 274)",
-          "oklch(38% .035 274)",
-          "oklch(49% .045 274)",
-          "oklch(61% .04 274)",
-          "oklch(73% .03 274)",
-          "oklch(85% .02 274)",
-          "oklch(95% .005 274)"
-        ]
+        "displayName": "Info surface"
       },
       "success": {
         "role": "secondary",
@@ -286,45 +176,15 @@
       },
       "focus": {
         "role": "primary",
-        "displayName": "Focus",
-        "tonalRamp": [
-          "oklch(15% .015 276)",
-          "oklch(26% .025 276)",
-          "oklch(38% .035 276)",
-          "oklch(49% .045 276)",
-          "oklch(61% .04 276)",
-          "oklch(73% .03 276)",
-          "oklch(85% .02 276)",
-          "oklch(95% .005 276)"
-        ]
+        "displayName": "Focus"
       },
       "rail": {
         "role": "neutral",
-        "displayName": "Rail",
-        "tonalRamp": [
-          "oklch(15% .025 115)",
-          "oklch(26% .06 115)",
-          "oklch(38% .10 115)",
-          "oklch(49% .13 115)",
-          "oklch(61% .12 115)",
-          "oklch(73% .09 115)",
-          "oklch(85% .05 115)",
-          "oklch(95% .015 115)"
-        ]
+        "displayName": "Rail"
       },
       "active": {
         "role": "neutral",
-        "displayName": "Active",
-        "tonalRamp": [
-          "oklch(15% .015 275)",
-          "oklch(26% .025 275)",
-          "oklch(38% .035 275)",
-          "oklch(49% .045 275)",
-          "oklch(61% .04 275)",
-          "oklch(73% .03 275)",
-          "oklch(85% .02 275)",
-          "oklch(95% .005 275)"
-        ]
+        "displayName": "Active"
       }
     },
     "typographyMeta": {
@@ -407,9 +267,9 @@
       "name": "Current navigation",
       "kind": "nav",
       "refersTo": "navigation-current",
-      "description": "Current destination uses purple fill and marker.",
+      "description": "The current destination uses a lighter indigo fill and light text.",
       "html": "<nav class=\"ds-nav\" aria-label=\"Workspace\"><button aria-current=\"page\">Experiment</button><button>Results</button></nav>",
-      "css": ".ds-nav{display:grid;gap:7px;padding:18px;background:var(--route-rail)}.ds-nav button{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;font-size:14px;display:flex;align-items:center;gap:12px;background:transparent;color:var(--ec-text-muted);border:0;border-radius:6px;padding:13px 14px;min-height:46px;text-align:left}.ds-nav button:before{content:\"\";width:7px;height:7px;border:1px solid var(--ec-border-strong);border-radius:50%}.ds-nav button[aria-current]{background:var(--route-active);color:var(--ec-primary);font-weight:650}.ds-nav button[aria-current]:before{background:var(--ec-primary);border-color:var(--ec-primary)}.ds-nav button:hover{background:#dce6cf;color:var(--ec-text)}.ds-nav button:focus-visible{outline:2px solid var(--ec-focus);outline-offset:3px}"
+      "css": ".ds-nav{display:grid;gap:4px;padding:14px;background:var(--route-rail)}.ds-nav button{font:inherit;color:var(--route-muted);background:transparent;border:0;border-radius:6px;padding:9px 11px;min-height:42px;text-align:left}.ds-nav button:hover{background:var(--route-hover);color:var(--route-ink)}.ds-nav button[aria-current]{background:var(--route-active);color:var(--route-ink);font-weight:650}.ds-nav button:focus-visible{outline:2px solid #c3bcff;outline-offset:3px}"
     },
     {
       "name": "Information tag",
@@ -425,7 +285,7 @@
       "refersTo": "panel",
       "description": "Flat bordered container with a readable summary.",
       "html": "<article class=\"ds-panel\"><h2>Run specification</h2><p>Review the pending request before launch.</p></article>",
-      "css": ".ds-panel{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;background:var(--ec-surface);color:var(--ec-text);border:1px solid var(--ec-border);border-radius:12px;padding:26px;box-shadow:none}.ds-panel h2{font-size:23px;line-height:1.35;font-weight:600;margin:0 0 8px}.ds-panel p{font-size:14px;line-height:1.5;color:var(--ec-text-muted);margin:0}"
+      "css": ".ds-panel{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;background:var(--ec-surface);color:var(--ec-text);border:1px solid var(--ec-border);border-radius:12px;padding:22px;box-shadow:none}.ds-panel h2{font-size:23px;line-height:1.35;font-weight:600;margin:0 0 8px}.ds-panel p{font-size:14px;line-height:1.5;color:var(--ec-text-muted);margin:0}"
     },
     {
       "name": "Recorded detail disclosure",
@@ -433,21 +293,21 @@
       "refersTo": "panel",
       "description": "Native disclosure keeps technical detail available without dominating the decision.",
       "html": "<details class=\"ds-detail\"><summary>Recorded trace</summary><p>Ordered events for this saved attempt.</p></details>",
-      "css": ".ds-detail{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;background:var(--ec-surface);color:var(--ec-text);border:1px solid var(--ec-border);border-radius:12px;padding:22px 26px}.ds-detail summary{cursor:pointer;min-height:44px;font-size:19px;font-weight:600}.ds-detail summary:focus-visible{outline:2px solid var(--ec-focus);outline-offset:3px}.ds-detail[open] summary{margin-bottom:22px}.ds-detail p{font-size:14px;color:var(--ec-text-muted)}"
+      "css": ".ds-detail{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;background:var(--ec-surface);color:var(--ec-text);border:1px solid var(--ec-border);border-radius:12px;padding:22px 22px}.ds-detail summary{cursor:pointer;min-height:44px;font-size:19px;font-weight:600}.ds-detail summary:focus-visible{outline:2px solid var(--ec-focus);outline-offset:3px}.ds-detail[open] summary{margin-bottom:22px}.ds-detail p{font-size:14px;color:var(--ec-text-muted)}"
     }
   ],
   "narrative": {
-    "northStar": "Research route",
-    "overview": "PoisonTrace uses white working panels, an olive navigation rail and purple markers for the current task. System sans typography supports repeated setup and saved-evidence review. Conventional controls keep configuration, execution and inspection readable.\n\nThis record describes the verified frontend. The interface uses CSS and inline graphics and requires no raster illustration. Product claims remain limited to synthetic research. Page composition and task-specific direction belong in the brief under `.impeccable/surfaces/`.",
+    "northStar": "Indigo Overview",
+    "overview": "An indigo rail frames a lavender canvas and white work panels. Violet identifies primary actions and chart series. Outcome labels retain distinct semantic colors.",
     "keyCharacteristics": [
-      "White panels and olive navigation separate work from orientation.",
-      "Purple identifies actions, selection and keyboard focus.",
+      "An indigo rail anchors analyst navigation.",
+      "Violet supports actions and selection. Status colors retain explicit labels.",
       "Labels and independent observations explain results before technical detail."
     ],
     "rules": [
       {
         "name": "The Current Task Rule",
-        "body": "Use purple for the active destination and available task actions. A colored tag alone does not establish a successful investigation.",
+        "body": "Use violet for primary actions. Pair selected navigation and outcome colors with explicit text.",
         "section": "colors"
       },
       {

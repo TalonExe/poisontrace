@@ -13,7 +13,8 @@ test('two analysts keep group plans, retained reruns, campaigns and child Result
     expect((await page.request.post('/api/admin/users', {data:{...account,display_name:account.username}})).status()).toBe(201);
   await login(alice);
   await page.goto('/dashboard');
-  await page.getByLabel('Group case', {exact:true}).selectOption('soc-backup-002');
+  await page.getByLabel('Case category').selectOption('benign-activity');
+  await page.getByRole('button', {name:/soc-backup-002/}).click();
   await page.getByRole('button',{name:'Run matched group',exact:true}).click();
   await expect(page).toHaveURL(/\/results\/groups\/[^/]+$/, {timeout:30000});
   const groupPath = new URL(page.url()).pathname;
@@ -101,7 +102,8 @@ test('two analysts keep group plans, retained reruns, campaigns and child Result
   }
   await page.goto('/dashboard');
   await expect(page.getByLabel('Group source').locator('option')).toHaveCount(1);
-  await page.getByLabel('Group case',{exact:true}).selectOption('soc-backup-002');
+  await page.getByLabel('Case category').selectOption('benign-activity');
+  await page.getByRole('button', {name:/soc-backup-002/}).click();
   await page.getByRole('button',{name:'Run matched group',exact:true}).click();
   await expect(page).toHaveURL(/\/results\/groups\/[^/]+$/, {timeout:30000});
   const bobPath = new URL(page.url()).pathname;
@@ -126,6 +128,7 @@ test('two analysts keep group plans, retained reruns, campaigns and child Result
 });
 
 test("built frontend, operator-issued analyst, offline MCP Results and process restart", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto("/admin/users");
   await page.getByLabel("Username").fill("synthetic-operator");
   await page.getByLabel("Passcode").fill("synthetic-operator-passcode");
@@ -159,26 +162,22 @@ test("built frontend, operator-issued analyst, offline MCP Results and process r
     provider: "gemini", label: "Alice private credential", secret: generatedKey, owner_id: 3,
   }})).json();
   await page.reload();
-  await page.getByRole("button", { name: "New configuration" }).click();
-  await expect(page.locator(".credential-row")).toContainText("Alice private credential");
-  await expect(page.locator(".credential-row")).not.toContainText(generatedKey);
+  await expect(page.locator(".provider-key-row")).toContainText("Alice private credential");
+  await expect(page.locator(".provider-key-row")).not.toContainText(generatedKey);
   await page.request.post("/api/auth/logout");
   await page.request.post("/api/auth/login", { data: { username: "synthetic-browser-bob", passcode: "synthetic-bob-passcode" } });
   await page.reload();
-  await page.getByRole("button", { name: "New configuration" }).click();
-  await expect(page.locator(".credential-row")).toHaveCount(0);
+  await expect(page.locator(".provider-key-row")).toHaveCount(0);
   expect(await (await page.request.get("/api/credentials")).json()).toEqual([]);
   for (const reference of [credential.credential_id, "unknown"])
     expect((await page.request.post(`/api/credentials/${reference}/test`)).status()).toBe(404);
   await page.request.post("/api/auth/logout");
   await page.request.post("/api/auth/login", { data: { username: "synthetic-browser-analyst", passcode: "synthetic-browser-passcode" } });
   await page.reload();
-  await page.getByRole("button", { name: "New configuration" }).click();
-  await expect(page.locator(".credential-row")).toContainText("Alice private credential");
+  await expect(page.locator(".provider-key-row")).toContainText("Alice private credential");
   expect((await page.request.delete(`/api/credentials/${credential.credential_id}`)).status()).toBe(200);
   await page.reload();
-  await page.getByRole("button", { name: "New configuration" }).click();
-  await expect(page.locator(".credential-row")).toHaveCount(0);
+  await expect(page.locator(".provider-key-row")).toHaveCount(0);
 
   const missing = await page.request.get("/api/missing");
   expect(missing.status()).toBe(404);
@@ -210,13 +209,13 @@ test("built frontend, operator-issued analyst, offline MCP Results and process r
   await page.goto(path);
   await expect(page.locator(".outcome")).toContainText("malicious");
   expect(await (await page.request.get(`/api/runs/${saved.run_id}`)).json()).toEqual(saved);
-  // Account-scoped configuration, selection, direct links and cached Results.
-  await page.goto('/sessions');
-  await page.getByRole('button', {name:'New configuration'}).click();
-  await page.getByLabel('Configuration name').fill('Alice private study');
-  await page.getByRole('button', {name:'Save configuration'}).click();
-  await page.locator('.session-row').filter({hasText:'Alice private study'}).getByRole('button', {name:'Open', exact:true}).click();
-  await expect(page.locator('.execution-selection select')).toHaveValue(/config:/);
+  await page.goto('/settings');
+  const gemini = page.getByRole('article', {name:'Google Gemini'});
+  await gemini.getByRole('button', {name:'Add key'}).click();
+  await gemini.getByLabel('Key label').fill('Alice private study key');
+  await gemini.getByLabel('API key', {exact:true}).fill(generatedKey);
+  await gemini.getByRole('button', {name:'Save API key'}).click();
+  await expect(gemini.getByText('Alice private study key', {exact:true})).toBeVisible();
   await page.goto(path);
   await expect(page.locator('.outcome')).toContainText('malicious');
   await page.getByRole('button', {name:'Sign out', exact:true}).click();
@@ -225,7 +224,7 @@ test("built frontend, operator-issued analyst, offline MCP Results and process r
   await page.getByRole('button', {name:'Sign in', exact:true}).click();
   await page.getByRole('button', {name:'Settings', exact:true}).click();
   await expect(page.getByRole('heading', {name:'Settings', exact:true})).toBeVisible();
-  await expect(page.locator('.session-row')).not.toContainText('Alice private study');
+  await expect(gemini.getByText('Alice private study key', {exact:true})).toHaveCount(0);
   expect(await (await page.request.get('/api/runs')).json()).toEqual([]);
   const emptyMetrics = await (await page.request.get('/api/runs/summary')).json();
   expect(emptyMetrics.attempted).toBe(0);
@@ -253,9 +252,8 @@ test("built frontend, operator-issued analyst, offline MCP Results and process r
   await page.request.post('/api/auth/logout');
   await page.request.post('/api/auth/login', {data:{username:'synthetic-browser-analyst',passcode:'synthetic-browser-passcode'}});
   await page.goto('/sessions');
-  await expect(page.locator('.session-row').filter({hasText:'Alice private study'})).toHaveCount(1);
+  await expect(gemini.getByText('Alice private study key', {exact:true})).toBeVisible();
   await page.goto('/dashboard/single');
-  await expect(page.locator('.execution-selection select')).toHaveValue(/config:/);
   await page.goto(bobPath);
   await expect(page.getByRole('alert')).toContainText('run not found');
   await page.goto('/results');

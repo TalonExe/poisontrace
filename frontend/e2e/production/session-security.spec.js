@@ -25,7 +25,7 @@ test('production expiry, revocation and hosted HTTPS protections preserve privat
   await page.waitForLoadState('networkidle');
   expect((await page.request.post('/__test_advance')).status()).toBe(200);
   await page.getByRole('button',{name:'Results',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Sign in to PoisonTrace'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Sign in to Litmus'})).toBeVisible();
   await expect(page.getByRole('status')).toContainText('Your session ended');
   await page.screenshot({path:`../.scratch/ticket-43-${hosted?'hosted':'local'}-expired-desktop.png`,fullPage:true});
   await page.setViewportSize({width:390,height:844});
@@ -63,5 +63,5 @@ test('production expiry, revocation and hosted HTTPS protections preserve privat
   expect((await page.request.post('/api/auth/login',{data:{username:'session-first',passcode:'synthetic-session-passcode'}})).status()).toBe(200);
   await page.request.post('/api/auth/logout');
   await page.goto('/login');
-  await expect(page.getByRole('heading',{name:'Sign in to PoisonTrace'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Sign in to Litmus'})).toBeVisible();
 });

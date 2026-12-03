@@ -1,0 +1,3 @@
+services:
+  hosted:
+    image: ${LITMUS_RELEASE_IMAGE:?Select a verified Litmus release image}

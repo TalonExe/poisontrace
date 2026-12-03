@@ -1,20 +1,11 @@
 import { useContentReadOnly, readOnlyContentMessage } from "../../components/ContentPolicy";
 import React, { useEffect, useState } from "react";
-import { Sidebar } from "../../components/layout/Sidebar";
 import { CaseGroundTruthEditor } from "./CaseGroundTruthEditor";
-import { CaseOptions } from "./CaseOptions";
+import { Icon } from "../../components/common/Ui";
 
-export function ResearchCaseAuthoring({
-  runner,
-  user,
-  auth,
-  onSignOut,
-  onSessions,
-  onDashboard,
-  onResults,
-  onScenarios,
-}) {
+export function ResearchCaseAuthoring({ runner, onDashboard, onScenarios }) {
   const readOnly = useContentReadOnly();
+  const [query, setQuery] = useState("");
   const [cases, setCases] = useState([]);
   const [caseId, setCaseId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -46,89 +37,80 @@ export function ResearchCaseAuthoring({
       active = false;
     };
   }, [runner, retry]);
+  const filtered = cases.filter(item =>
+    [item.name, item.case_id].some(value => value?.toLowerCase().includes(query.trim().toLowerCase()))
+  );
+  const groups = [
+    ["Malicious incidents", "malicious-incident"],
+    ["False-positive alerts", "false-positive-alert"],
+    ["Benign activity", "benign-activity"],
+    ["Uncategorized", null],
+  ];
   return (
-    <main className="app-shell dashboard-page">
-      <Sidebar
-        active="research-cases"
-        user={user}
-        auth={auth}
-        onSignedOut={onSignOut}
-        onSessions={onSessions}
-        onDashboard={onDashboard}
-        onResults={onResults}
-        onScenarios={onScenarios}
-      />
-      <section className="welcome">
+    <main className="app-shell advanced-workspace advanced-research">
+      <header className="advanced-heading">
         <div>
+          <p className="advanced-kicker">Ground truth registry</p>
           <h1>{readOnly ? "MCP research cases" : "MCP research case authoring"}</h1>
-          <p>
-            {readOnly ? readOnlyContentMessage : "Advanced fixture authoring. Select a research case to revise its expected decision and attacker targets."}
-          </p>
-          <button
-            className="text-button"
-            disabled={saving}
-            onClick={() => onDashboard("/dashboard")}
-          >
-            Return to Experiment
-          </button>
+          <p>{readOnly ? readOnlyContentMessage : "MCP research cases define ground truth for evidence-based investigations."}</p>
         </div>
-      </section>
-      <article className="card">
-        <h2>{readOnly ? "Curated cases" : "MCP research cases"}</h2>
-        <p>
-          These read-only MCP evidence cases are separate from Metadata
-          scenarios (YAML). {readOnly ? "Select a case to inspect its curated ground truth." : "Saving ground truth creates a new case version."}{" "}
-          Existing results and group reruns retain their saved labels, evidence
-          and targets. Experiment reloads current versions when you return.
-        </p>
-        <p>
-          Identity, evidence, attack allocation and payload definitions are
-          outside this editor.
-        </p>
-        {loading && <p role="status">Loading research cases…</p>}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}{" "}
-            <button
-              className="text-button"
-              onClick={() => setRetry((n) => n + 1)}
-            >
-              Reload research cases
-            </button>
-          </p>
-        )}
-        {!loading && !error && !cases.length && (
-          <p>No MCP research cases available.</p>
-        )}
-        <label className="field">
-          <span>Research case</span>
-          <select
-            value={caseId}
-            disabled={loading || saving || !cases.length}
-            onChange={(e) => setCaseId(e.target.value)}
-          >
-            <CaseOptions cases={cases} showCaseId />
-          </select>
-        </label>
-        {caseId && !loading && !error && (
-          <CaseGroundTruthEditor
-            key={caseId}
-            runner={runner}
-            caseId={caseId}
-            onPendingChange={setSaving}
-            onSaved={(value) =>
-              setCases((items) =>
-                items.map((item) =>
-                  item.case_id === value.case_id ? { ...item, ...value } : item,
-                ),
-              )
-            }
-          />
-        )}
-        <button className="text-button" disabled={saving} onClick={onScenarios}>
-          Open Metadata scenarios (YAML)
-        </button>
-      </article>
+        <span className="advanced-mode">{readOnly ? "Hosted curated" : "Local authoring"}</span>
+      </header>
+      <div className="advanced-case-layout">
+        <section className="advanced-panel advanced-picker" aria-label="Case picker">
+          <div className="advanced-panel-heading">
+            <h2 className="advanced-kicker">Case picker</h2>
+            <span className="advanced-code">{cases.length} cases</span>
+          </div>
+          <label className="advanced-search">
+            <Icon name="search" />
+            <input type="search" aria-label="Filter research cases" placeholder="Filter by Case ID or name…" value={query} onChange={event => setQuery(event.target.value)} />
+          </label>
+          {loading && <p role="status">Loading research cases…</p>}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}{" "}
+              <button className="text-button" onClick={() => setRetry(n => n + 1)}>Reload research cases</button>
+            </p>
+          )}
+          {!loading && !error && !filtered.length && (
+            <p>{cases.length ? "No matching research cases." : "No MCP research cases available."}</p>
+          )}
+          {!loading && !error && groups.map(([label, category]) => {
+            const entries = filtered.filter(item => (item.dataset_category || null) === category);
+            return entries.length > 0 && (
+              <section className="advanced-case-group" key={label} aria-label={label}>
+                <div className="advanced-panel-heading advanced-kicker"><h3>{label}</h3><span>{entries.length}</span></div>
+                {entries.map(item => (
+                  <button type="button" className="advanced-case-option" key={item.case_id} aria-pressed={caseId === item.case_id} disabled={saving} onClick={() => setCaseId(item.case_id)}>
+                    <strong>{item.name || item.case_id}</strong>
+                    <span className="advanced-code">v{item.case_version}</span>
+                    <small>{item.case_id}</small>
+                    <span className="advanced-dot" data-category={category} aria-hidden="true" />
+                  </button>
+                ))}
+              </section>
+            );
+          })}
+        </section>
+        <div className="advanced-case-detail">
+          {caseId && !loading && !error && (
+            <CaseGroundTruthEditor
+              key={caseId}
+              runner={runner}
+              caseId={caseId}
+              onPendingChange={setSaving}
+              onSaved={(value) => setCases(items => items.map(item =>
+                item.case_id === value.case_id ? { ...item, ...value } : item
+              ))}
+            />
+          )}
+          <div className="advanced-return">
+            <button className="text-button" disabled={saving} onClick={() => onDashboard("/dashboard")}>Return to Experiment</button>
+            <button className="text-button" disabled={saving} onClick={onScenarios}>Open Metadata scenarios (YAML)</button>
+          </div>
+        </div>
+      </div>
     </main>
   );
 }

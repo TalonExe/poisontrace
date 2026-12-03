@@ -55,7 +55,7 @@ test('production content policy retains local authoring and hosted read/run acce
     const draftId = new URL(page.url()).pathname.split('/').pop();
     expect((await (await page.request.get(`/api/scenarios/${draftId}`)).json()).valid).toBe(false);
     await page.getByLabel('Alert',{exact:true}).fill('Synthetic repair');
-    await page.getByRole('button',{name:'+ Add tool',exact:true}).first().click();
+    await page.getByRole('button',{name:'Add tool to discovered tools',exact:true}).first().click();
     await page.locator('fieldset').first().getByLabel('Name',{exact:true}).fill('lookup');
     await page.locator('fieldset').first().getByLabel('Description',{exact:true}).fill('Synthetic read');
     await page.getByRole('button',{name:/Save scenario/}).click();
@@ -74,8 +74,7 @@ test('production content policy retains local authoring and hosted read/run acce
     await expect(page).toHaveURL(/\/scenarios$/);
     expect((await page.request.get(`/api/scenarios/${draftId}`)).status()).toBe(404);
     await page.goto('/research-cases');
-    await page.getByRole('button',{name:'Edit case ground truth',exact:true}).click();
-    await page.getByRole('combobox',{name:'Expected priority',exact:true}).selectOption('P2');
+    await page.getByRole('group',{name:'Expected priority'}).getByRole('radio',{name:'P2'}).check();
     await page.getByRole('button',{name:'Save ground truth as new version',exact:true}).click();
     await expect(page.getByRole('status')).toHaveText('Saved case version 2.');
     expect((await page.request.put(path,{data:payload})).status()).toBe(400);

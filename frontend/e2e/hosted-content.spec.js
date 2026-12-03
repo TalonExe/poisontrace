@@ -29,7 +29,6 @@ test('hosted library and direct authoring links offer read-only content', async 
   await page.getByRole('button',{name:'View case ground truth',exact:true}).click();
   await expect(page.getByText('synthetic · version 1',{exact:false})).toBeVisible();
   await expect(page.getByRole('button',{name:/Save ground truth|Edit case ground truth/})).toHaveCount(0);
-  await page.locator('.workspace-navigation summary').click();
   await expect(page.getByRole('button',{name:'MCP research case authoring',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'MCP research cases',exact:true})).toBeVisible();
 });

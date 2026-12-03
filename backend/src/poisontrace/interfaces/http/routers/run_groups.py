@@ -27,6 +27,18 @@ def create_router(service, jobs):
     def create_group(payload: dict, idempotency_key: str = Header(default='')):
         return translate(lambda: jobs.submit_group(idempotency_key, payload))
 
+    @router.get('/batches')
+    def list_batches():
+        return jobs.list_batches()
+
+    @router.post('/batches', status_code=202)
+    def create_batch(payload: dict, idempotency_key: str = Header(default='')):
+        return translate(lambda: jobs.submit_batch(idempotency_key, payload))
+
+    @router.get('/batches/{identifier}')
+    def get_batch(identifier: str):
+        return translate(lambda: jobs.get_batch(identifier))
+
     @router.get('/{identifier}')
     def get_group(identifier: str):
         return translate(lambda: service.get(identifier))

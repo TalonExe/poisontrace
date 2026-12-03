@@ -35,6 +35,8 @@ export function normalizePath(pathname = "/") {
   if (/^\/scenarios\/[^/]+$/.test(path)) return path;
   if (/^\/results\/runs\/[1-9]\d*$/.test(path)) return path;
   if (/^\/results\/groups\/[^/]+$/.test(path)) return path;
+  if (/^\/results\/groups\/batch-jobs\/[^/]+$/.test(path)) return path;
+  if (/^\/results\/groups\/batches\/[^/]+(?:\/cases\/[1-9]\d*(?:\/attempts\/[1-9]\d*)?)?$/.test(path)) return path;
   if (/^\/results\/campaigns\/[^/]+$/.test(path)) return path;
   return routes.login;
 }
@@ -59,6 +61,10 @@ export function createRouter({
     "/results/runs/$runId",
     "/results/campaigns/$campaignId",
     "/results/groups/$groupId",
+    "/results/groups/batch-jobs/$batchId",
+    "/results/groups/batches/$batchId",
+    "/results/groups/batches/$batchId/cases/$caseIndex",
+    "/results/groups/batches/$batchId/cases/$caseIndex/attempts/$attemptIndex",
   ];
   const routeTree = rootRoute.addChildren(
     routePaths.map((path) =>

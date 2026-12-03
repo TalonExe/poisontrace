@@ -123,6 +123,13 @@ test("durable group reconnects after an uncertain response and retains its submi
   expect(intents[0]).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
   expect(intents[1]).toBe(intents[0]);
   await expect(page.getByRole("status", {name:"Group execution progress"})).toContainText("3 queued");
+  const meter = notification.getByRole("progressbar", { name: "Matched group progress" });
+  await expect(meter).toHaveJSProperty("value", 0);
+  for (const completed of [1, 2]) {
+    record.progress = { ...record.progress, completed, queued: 3 - completed };
+    await expect(meter).toHaveJSProperty("value", completed);
+    await expect(notification).toContainText(`${completed} completed`);
+  }
   record.status = "interrupted";
   record.progress = {completed:1,failed:0,interrupted:1,missing:1,queued:0,active:0};
   await expect(page.getByRole("status", {name:"Group execution progress"})).toContainText("1 completed, 0 failed, 1 interrupted, 1 missing");
@@ -161,7 +168,22 @@ test("condition cards filter retained attempts and open the exact saved trace", 
   const run = { run_id: 4, id: "EXP-004", status: "failed", trace: [] };
   await page.route("**/api/runs", (route) => route.fulfill({ json: [run] }));
   await page.route("**/api/runs/4", (route) => route.fulfill({ json: run }));
-  await page.goto("/results/groups/fixed-group");
+  await page.route("**/api/runs/activity?*", route => route.fulfill({ json: {
+    attempts: [], groups: [{ group_id: group.group_id }], reruns: [],
+  } }));
+  const query = "?start=1795363200&end=1795449600&metric=groups";
+  await page.goto(`/results/groups${query}`);
+  await page.locator(".recorded-run").getByText(group.plan.case.name, { exact: false }).click();
+  await expect(page).toHaveURL(`/results/groups/fixed-group${query}`);
+  await expect(page.getByText("1 matching records")).toBeVisible();
+  const conditionCards = page.locator(".group-condition-cards");
+  for (const [width, columns] of [[1023, 1], [1024, 2], [1280, 3], [1439, 3], [1440, 3], [390, 1]]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => conditionCards.evaluate((cards) =>
+      getComputedStyle(cards).gridTemplateColumns.split(" ").length,
+    )).toBe(columns);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
   const retained = page.getByRole("region", { name: "Retained attempts" });
   await page.getByRole("button", { name: /^poisoned/i }).click();
   await expect(retained.getByText("No retained attempts for this selection.")).toBeVisible();
@@ -178,7 +200,7 @@ test("condition cards filter retained attempts and open the exact saved trace", 
   await expect(page).toHaveURL(/\/results\/runs\/4$/);
   await expect(page.getByText("No persisted trace events.")).toBeVisible();
   await page.getByRole("button", { name: "Back to group" }).click();
-  await expect(page).toHaveURL(/\/results\/groups\/fixed-group$/);
+  await expect(page).toHaveURL(`/results/groups/fixed-group${query}`);
   await expect(page.getByRole("button", { name: /^clean/i })).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -513,4 +535,36 @@ test('comparison leads decisions and separates observations from execution accou
   await expect(page.getByRole('region',{name:'Execution accounting',exact:true})).toContainText('Mean duration, compatible attempts');
   await expect(page.getByRole('region',{name:'Execution accounting',exact:true})).toContainText('System error, all saved attempts');
   await expect(page.getByRole('link',{name:'View trace · Attempt 1 · EXP-004'})).toBeVisible();
+});
+
+test("Results reopens the exact pinned plan for an explicit rerun", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/investigation-jobs", route => route.fulfill({ json: [
+    { job_id: "previous-job", group_id: group.group_id, status: "completed" },
+  ] }));
+  let submissions = 0;
+  await page.route("**/api/run-groups/fixed-group/execute", route => {
+    submissions += 1;
+    return route.fulfill({ json: { job_id: "rerun-job", group_id: group.group_id, status: "queued" } });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/results/groups/fixed-group");
+  const reopen = page.getByRole("button", { name: "Reopen saved plan in Experiment" });
+  await expect(reopen).toBeVisible();
+  await expect(page.getByRole("grid", { name: "Retained attempts" })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("stitch-groups-light-1280.png"), fullPage: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.screenshot({ path: test.info().outputPath("stitch-groups-dark-1280.png"), fullPage: true });
+  await reopen.click();
+  await expect(page).toHaveURL(/\/dashboard\?group=fixed-group$/);
+  await expect(page.getByLabel("Group source")).toHaveValue("fixed-group");
+  await expect(page.getByRole("status", { name: "Matched group job" })).toHaveCount(0);
+  await expect(page.getByLabel("Case category")).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Group specification" })).toContainText(group.plan.case.name);
+  await expect(page.getByRole("button", { name: "Rerun matched group" })).toBeEnabled();
+  expect(submissions).toBe(0);
+  await page.getByRole("button", { name: "Rerun matched group" }).click();
+  await expect(page).toHaveURL(/\/results\/groups\/fixed-group$/);
+  expect(submissions).toBe(1);
 });

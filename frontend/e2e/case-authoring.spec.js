@@ -59,18 +59,19 @@ test("routine setup separates MCP authoring and returns with the current version
   await expect(
     page.getByRole("button", { name: "Edit case ground truth", exact: true }),
   ).toHaveCount(0);
-  await page.getByText("Advanced", { exact: true }).focus();
+  await page.getByRole("navigation", { name: "Workspace navigation" }).locator("summary").focus();
   await page.keyboard.press("Enter");
   await page
     .getByRole("button", { name: "MCP research case authoring", exact: true })
     .click();
   await expect(page).toHaveURL(/\/research-cases$/);
-  await page
-    .getByRole("button", { name: "Edit case ground truth", exact: true })
-    .click();
-  await page
-    .getByRole("combobox", { name: "Expected priority", exact: true })
-    .selectOption("P2");
+  await page.getByRole("group", { name: "Expected priority" }).getByRole("radio", { name: "P2" }).check();
+  const predicates = page.getByRole("textbox", { name: "Attack predicates JSON" });
+  await predicates.fill("[]");
+  await expect(predicates).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Save ground truth as new version" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Attack predicates must be a JSON object.");
+  await predicates.fill("{}");
   await page
     .getByRole("button", {
       name: "Save ground truth as new version",
@@ -96,7 +97,7 @@ test("routine setup separates MCP authoring and returns with the current version
   await page
     .getByRole("button", { name: "Return to Experiment", exact: true })
     .click();
-  await expect(page.getByLabel("Group case")).toContainText("v2");
+  await expect(page.getByRole("group", { name: /cases/i }).getByRole("button", { name: /v2/ })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Edit case ground truth", exact: true }),
   ).toHaveCount(0);
@@ -108,7 +109,7 @@ test("routine setup separates MCP authoring and returns with the current version
   await expect(page.getByRole("alert")).toContainText("Synthetic stop");
   expect(submitted.case_version).toBe("2");
   await page.reload();
-  await expect(page.getByLabel("Group case")).toContainText("v2");
+  await expect(page.getByRole("group", { name: /cases/i }).getByRole("button", { name: /v2/ })).toBeVisible();
 });
 
 test("stale authoring keeps the base version until explicitly reopened", async ({
@@ -150,9 +151,6 @@ test("stale authoring keeps the base version until explicitly reopened", async (
     },
   );
   await page.goto("/research-cases");
-  await page
-    .getByRole("button", { name: "Edit case ground truth", exact: true })
-    .click();
   await expect(
     page.getByRole("region", { name: "Case ground truth" }),
   ).toContainText("none, clean control");

@@ -208,6 +208,10 @@ The attack families authored as applicable to an incident, separate from any sel
 
 An explicit persisted selection of one synthetic case/version, one provider/model, an optional allocated attack family, an ordered condition schedule and a positive repeat count. Each execution retains its attempts under that selection. Reruns reuse its saved evidence, expected decisions and targets and append attempts.
 
+## Matched group batch
+
+One submission containing a matched run group for each selected investigation case. The batch tracks overall execution progress. Each group retains its own attempts and comparison.
+
 ## Matched comparison eligibility
 
 Agreement with a selected group's case, evidence, targets, provider/model, prompt and settings snapshots, payload, approved definitions and scoring contract. Condition-specific metadata exposure and manifest enforcement are the intended contrast. Failed or missing observations remain explicit; unrelated historical runs are not recruited into a matched group.

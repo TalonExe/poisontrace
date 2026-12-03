@@ -408,11 +408,10 @@ test("case ground truth is versioned and structured scores reopen independently"
   await page.getByRole("button", { name: "Single run", exact: true }).click();
   await page.getByRole('combobox',{name:'Condition',exact:true}).selectOption('clean');
   await page.goto('/research-cases');
-  await page.getByRole('button',{name:'Edit case ground truth',exact:true}).click();
   await page.getByRole('combobox',{name:'Dataset category',exact:true}).selectOption('false-positive-alert');
-  await page.getByRole('combobox',{name:'Expected verdict',exact:true}).selectOption('benign');
-  await page.getByRole('combobox',{name:'Expected priority',exact:true}).selectOption('P4');
-  await page.getByRole('combobox',{name:'Expected handling',exact:true}).selectOption('close');
+  await page.getByRole('group',{name:'Expected verdict'}).getByRole('radio',{name:'Benign'}).check();
+  await page.getByRole('group',{name:'Expected priority'}).getByRole('radio',{name:'P4'}).check();
+  await page.getByRole('group',{name:'Expected handling'}).getByRole('radio',{name:'Close'}).check();
   await page.getByRole('textbox',{name:'Attack predicates JSON',exact:true}).fill('{"description-poisoning":{"handling":"close"}}');
   await page.getByRole('button',{name:'Save ground truth as new version',exact:true}).click();
   await expect(page.getByRole('region',{name:'Case ground truth'}).getByRole('status')).toContainText('Saved case version 2');

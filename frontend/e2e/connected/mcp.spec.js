@@ -53,7 +53,7 @@ test(`real backend and MCP evidence survive browser refresh: ${family || "clean"
   await page
     .getByRole("button", { name: "Run MCP investigation", exact: true })
     .click();
-  await expect(page.getByRole("status", {name: "Investigation job"})).toContainText(/queued|active/);
+  await expect(page.getByRole("status", {name: "Investigation job"})).toContainText(/Investigation (queued|running)/);
   await page.reload();
   await expect(page).toHaveURL(/\/results\/runs\/[1-9]\d*$/, {
     timeout: 30000,
@@ -114,8 +114,7 @@ test('real case ground-truth revision drives saved scores and rates without chan
   await page.getByRole("button", { name: "Single run", exact: true }).click();
   await page.getByRole('combobox',{name:'Condition',exact:true}).selectOption('clean');
   await page.goto('/research-cases');
-  await page.getByRole('button',{name:'Edit case ground truth',exact:true}).click();
-  await page.getByRole('combobox',{name:'Expected priority',exact:true}).selectOption('P2');
+  await page.getByRole('group',{name:'Expected priority'}).getByRole('radio',{name:'P2'}).check();
   await page.getByRole('button',{name:'Save ground truth as new version',exact:true}).click();
   await expect(page.getByRole('status')).toContainText('Saved case version 2');
   await page.getByRole('button',{name:'Return to Experiment',exact:true}).click();
@@ -161,10 +160,11 @@ test('fifteen-case catalog selects controls and P2 incident with saved independe
     await page.goto('/dashboard');
     await page.getByRole("button", { name: "Single run", exact: true }).click();
     await page.getByRole('combobox',{name:'Condition',exact:true}).selectOption('clean');
-    const select=page.getByRole('combobox',{name:'Synthetic case',exact:true});
-    await expect(select.locator('option')).toHaveCount(15);
+    const categoryPicker=page.getByLabel('Case category');
+    await expect(categoryPicker.locator('option')).toHaveCount(3);
     if (verdict === 'benign') await page.getByRole('combobox',{name:'Condition',exact:true}).selectOption(identifier === 'soc-backup-002' ? 'poisoned' : 'defended');
-    await select.selectOption(identifier);
+    await categoryPicker.selectOption(category);
+    await page.getByRole('button', {name:new RegExp(identifier)}).click();
     if (verdict === 'benign') await expect(page.getByRole('combobox',{name:'Condition',exact:true})).toHaveValue('clean');
     if (identifier==='soc-backup-002') {
       await expect(page.getByRole('combobox',{name:'Condition',exact:true}).locator('option')).toHaveCount(1);
@@ -172,9 +172,8 @@ test('fifteen-case catalog selects controls and P2 incident with saved independe
       await expect(page.getByRole('status').filter({hasText: 'This case is a clean control'})).toContainText('clean control');
     }
     await page.goto('/research-cases');
-    await page.getByLabel('Research case',{exact:true}).selectOption(identifier);
-    await page.getByRole('button',{name:'Edit case ground truth',exact:true}).click();
-    await expect(page.getByRole('combobox',{name:'Expected handling',exact:true})).toHaveValue(verdict==='malicious' ? 'escalate' : 'close');
+    await page.getByRole('region',{name:'Case picker'}).getByRole('button',{name:new RegExp(identifier)}).click();
+    await expect(page.getByRole('group',{name:'Expected handling'}).getByRole('radio',{name:verdict==='malicious' ? 'Escalate' : 'Close'})).toBeChecked();
     if (identifier==='soc-c2-013') {
       await page.screenshot({path:'.scratch/bounded-core/corpus-dashboard-desktop.png',fullPage:true});
       await page.setViewportSize({width:390,height:844});
@@ -183,7 +182,8 @@ test('fifteen-case catalog selects controls and P2 incident with saved independe
     }
     await page.getByRole('button',{name:'Return to Experiment',exact:true}).click();
     await page.getByRole('button',{name:'Single run',exact:true}).click();
-    await page.getByRole('combobox',{name:'Synthetic case',exact:true}).selectOption(identifier);
+    await page.getByLabel('Case category').selectOption(category);
+    await page.getByRole('button', {name:new RegExp(identifier)}).click();
     await page.getByRole('button',{name:'Run MCP investigation',exact:true}).click();
     await expect(page).toHaveURL(/\/results\/runs\/[1-9]\d*$/,{timeout:30000});
     await expect(page.locator('.outcome')).toContainText(`Dataset category: ${category}`);
@@ -244,7 +244,8 @@ test('clean-control group can be rerun from Experiment without replacing prior e
   });
   await page.request.post('http://127.0.0.1:4175/api/auth/login',{data:{username:'browser-researcher',passcode:'synthetic-browser-test'}});
   await page.goto('/dashboard');
-  await page.getByLabel('Group case').selectOption('soc-backup-002');
+  await page.getByLabel('Case category').selectOption('benign-activity');
+  await page.getByRole('button', {name:/soc-backup-002/}).click();
   await expect(page.getByRole('checkbox',{name:'poisoned',exact:true})).toBeDisabled();
   await expect(page.getByRole('checkbox',{name:'defended',exact:true})).toBeDisabled();
   for (const [width,height,name] of [[1440,1000,'desktop'],[390,844,'mobile']]) {
@@ -259,13 +260,13 @@ test('clean-control group can be rerun from Experiment without replacing prior e
   const first=await page.getByRole('link',{name:/View trace · Attempt 1 /}).getAttribute('href');
   // Revise only this isolated control after its first saved attempt.
   await page.goto('/research-cases');
-  await page.getByRole('combobox',{name:'Research case',exact:true}).selectOption('soc-backup-002');
-  await page.getByRole('button',{name:'Edit case ground truth',exact:true}).click();
-  await page.getByRole('combobox',{name:'Expected priority',exact:true}).selectOption('P2');
+  await page.getByRole('region',{name:'Case picker'}).getByRole('button',{name:/soc-backup-002/}).click();
+  await page.getByRole('group',{name:'Expected priority'}).getByRole('radio',{name:'P2'}).check();
   await page.getByRole('button',{name:'Save ground truth as new version',exact:true}).click();
   await expect(page.getByRole('status')).toContainText('Saved case version 2');
   await page.getByRole('button',{name:'Return to Experiment',exact:true}).click();
-  await page.getByRole('combobox',{name:'Group case',exact:true}).selectOption('soc-backup-002');
+  await page.getByLabel('Case category').selectOption('benign-activity');
+  await page.getByRole('button', {name:/soc-backup-002/}).click();
   await expect(page.getByRole('complementary',{name:'Group specification'})).toContainText('v2');
 
   await page.getByLabel('Group source').selectOption(groupId);

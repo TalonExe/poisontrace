@@ -39,16 +39,18 @@ class SqliteTraceStore:
             job_id = (result.run_configuration or {}).get('job_id')
             if job_id:
                 import time
-                claim = c.execute("SELECT group_id,campaign_id FROM execution_jobs WHERE job_id=? AND claim=? AND owner_id=? AND status='active' AND lease_until>?", (job_id, result.run_configuration.get('job_claim'), analyst_owner_id(), time.time())).fetchone()
+                claim = c.execute("SELECT group_id,campaign_id,json_extract(snapshot,'$.kind') FROM execution_jobs WHERE job_id=? AND claim=? AND owner_id=? AND status='active' AND lease_until>?", (job_id, result.run_configuration.get('job_claim'), analyst_owner_id(), time.time())).fetchone()
                 if claim is None:
                     raise RuntimeError('execution claim is no longer valid')
-                if claim[0]:
-                    updated = c.execute("UPDATE run_group_attempts SET run_id=?,execution_status=? WHERE group_id=? AND job_id=? AND attempt=? AND execution_status='active' AND run_id IS NULL AND EXISTS(SELECT 1 FROM run_groups WHERE group_id=? AND owner_id=?)", (run_id, result.status, claim[0], job_id, result.run_configuration.get('group_attempt'), claim[0], analyst_owner_id()))
+                if claim[0] or claim[2] == 'batch':
+                    group_id = claim[0] or result.run_configuration.get('group_id')
+                    updated = c.execute("UPDATE run_group_attempts SET run_id=?,execution_status=? WHERE group_id=? AND job_id=? AND attempt=? AND execution_status='active' AND run_id IS NULL AND EXISTS(SELECT 1 FROM run_groups WHERE group_id=? AND owner_id=?)", (run_id, result.status, group_id, job_id, result.run_configuration.get('group_attempt'), group_id, analyst_owner_id()))
                     if updated.rowcount != 1:
                         raise RuntimeError('group attempt is no longer valid')
-                    pending = c.execute('SELECT 1 FROM run_group_attempts WHERE job_id=? AND run_id IS NULL', (job_id,)).fetchone()
-                    if pending is None:
-                        c.execute("UPDATE run_groups SET status='finished' WHERE group_id=?", (claim[0],))
+                    pending = c.execute('SELECT group_id FROM run_group_attempts WHERE job_id=? AND run_id IS NULL', (job_id,)).fetchall()
+                    if all(row[0] != group_id for row in pending):
+                        c.execute("UPDATE run_groups SET status='finished' WHERE group_id=?", (group_id,))
+                    if not pending:
                         c.execute("UPDATE execution_jobs SET status='completed',finished_at=?,lease_until=NULL WHERE job_id=?", (time.time(), job_id))
                 elif claim[1]:
                     self.link_campaign_attempt(c, job_id, claim[1], run_id, result, time.time())
@@ -133,7 +135,7 @@ class SqliteTraceStore:
                 FROM execution_jobs
                 WHERE owner_id = :owner AND status = 'interrupted'
                   AND finished_at >= :start AND finished_at < :end
-                  AND (group_id IS NOT NULL OR json_type(snapshot, '$.case') = 'object')
+                  AND (group_id IS NOT NULL OR json_type(snapshot, '$.case') = 'object' OR json_extract(snapshot, '$.kind') = 'batch')
             """, params).fetchone()[0]
         return {
             "attempts": [dict(row) for row in attempts],

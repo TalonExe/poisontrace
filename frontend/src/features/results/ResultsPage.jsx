@@ -1,12 +1,16 @@
+import "./results.css";
 import { GroupResults } from "./GroupResults";
 import { InvestigationMeasurements } from "./InvestigationMeasurements";
 import React, { useEffect, useState } from "react";
 import { Sidebar } from "../../components/layout/Sidebar";
-import { CardHead } from "../../components/common/Ui";
+import { CardHead, Icon } from "../../components/common/Ui";
 import { outcomePresentation } from "../../utils/outcomePresentation";
 import { MeasurementSummary } from "../dashboard/MeasurementSummary";
 import { CampaignHistory } from "./CampaignHistory";
 import { RunInspection } from "./RunInspection";
+import { BatchPreviewHistory, BatchPreviewResults } from "./BatchPreviewResults";
+import { GroupBatchResults } from "./GroupBatchResults";
+import { useBatchPreview } from "../dashboard/batchPreview";
 import { activityRange, providerLabel, readActivityFilter } from "../dashboard/activityPeriods";
 
 const runPageSize = 10;
@@ -31,6 +35,9 @@ export function ResultsPage({
         ? "runs"
         : "overview";
   const identifier = path.split("/")[3];
+  const previewPath = path.startsWith("/results/groups/batches/");
+  const batchId = path.startsWith("/results/groups/batch-jobs/") ? path.split("/")[4] : undefined;
+  const { results: batchPreviews } = useBatchPreview();
   const runId = view === "runs" && identifier ? Number(identifier) : null;
   const campaignId =
     view === "campaigns" && identifier ? decodeURIComponent(identifier) : null;
@@ -151,7 +158,7 @@ export function ResultsPage({
   const pageEnd = Math.min(pageStart + runPageSize, filteredRuns.length);
   const changePage = index => setHistoryPage({ search, index });
   return (
-    <main className="app-shell results-page">
+    <main className="app-shell results-page stitch-results">
       <Sidebar
         active="results"
         user={user}
@@ -165,29 +172,10 @@ export function ResultsPage({
       <section className="welcome">
         <div>
           <h1>Results</h1>
-          <p>
-            Review saved experiments, campaign outcomes and recorded traces.
-          </p>
         </div>
       </section>
-      <nav className="execution-mode" aria-label="Results views">
-        {[
-          ["groups", "Groups", "/results/groups"],
-          ["overview", "Overview", "/results"],
-          ["runs", "Runs", "/results/runs"],
-          ["campaigns", "Campaigns", "/results/campaigns"],
-        ].map(([id, label, target]) => (
-          <button
-            key={id}
-            aria-current={view === id ? "page" : undefined}
-            className={view === id ? "active" : ""}
-            onClick={() => onNavigate(target)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      {filter && <div className="card">
+      {filter && <div className="card stitch-arrival">
+        <span className="stitch-arrival-label"><Icon name="dashboard" /> Arrived from Dashboard</span>
         <strong>{filterLabel}</strong>
         <p>{activityRange(new Date(filter.start * 1000), new Date(filter.end * 1000))}</p>
         {activity && <p>{view === "runs" ? matchingRuns.size : activity[filter.metric].length} matching records</p>}
@@ -195,6 +183,23 @@ export function ResultsPage({
         {activityError && <p role="alert">{activityError} <button className="text-button" onClick={() => setAttempt(value => value + 1)}>Retry selection</button></p>}
         <button className="text-button" onClick={() => onNavigate(`/results/${view}`)}>Clear dashboard filter</button>
       </div>}
+      <nav className="execution-mode stitch-results-nav" aria-label="Results views">
+        {[
+          ["groups", "Groups", "/results/groups", "results"],
+          ["runs", "Runs", "/results/runs", "experiment"],
+          ["overview", "Overview", "/results", "dashboard"],
+          ["campaigns", "Campaigns", "/results/campaigns", "settings"],
+        ].map(([id, label, target, icon]) => (
+          <button
+            key={id}
+            aria-current={view === id ? "page" : undefined}
+            className={view === id ? "active" : ""}
+            onClick={() => onNavigate(target)}
+          >
+            <Icon name={icon} /> {label}
+          </button>
+        ))}
+      </nav>
       {error && (
         <div className="form-error" role="alert">
           {error}
@@ -207,15 +212,14 @@ export function ResultsPage({
         </div>
       )}
       {view === "overview" && (
-        <section aria-label="Run measurements">
+        <section className="stitch-overview" aria-label="Run measurements">
           {loading ? (
             <p role="status">Loading recorded rates…</p>
           ) : (
             !error && (
               <>
                 <p>
-                  Historical analysis: these pooled rates describe saved attempts across cases and models.
-                  They are not matched same-case comparisons.
+                  Historical rates pool saved attempts across cases and models. Use Groups for same-case comparisons.
                 </p>
                 <InvestigationMeasurements metrics={metrics?.investigations} />
                 <p>
@@ -231,13 +235,16 @@ export function ResultsPage({
       )}
       {view === "runs" && (
         <section className="results-grid">
-          <article className="card activity" id="run-history" tabIndex={-1}>
+          <article className="card activity results-history" id="run-history" aria-labelledby="run-history-heading" tabIndex={-1}>
             <div className="card-head">
-              <h2>Recorded experiments</h2>
+              <div className="results-history-heading">
+                <h2 id="run-history-heading">Recorded experiments</h2>
+                {!loading && !error && (!filter || activity) && <span>{filteredRuns.length}</span>}
+              </div>
               <div className="search-field">
                 <input
                   aria-label="Filter runs"
-                  placeholder="Filter"
+                  placeholder="Search saved runs"
                   value={query}
                   onChange={(event) => {
                     setQuery(event.target.value);
@@ -273,7 +280,7 @@ export function ResultsPage({
                     <span className={`run-dot ${run.tone}`} />
                     <span>
                       <strong>
-                        {run.id} · {run.mode}
+                        {run.id}{run.mode && <> · <span className="result-condition" data-condition={run.mode.toLowerCase()}>{run.mode}</span></>}
                       </strong>
                       <small>
                         {["investigation-scoring-v1", "investigation-unscored-v1"].includes(run.scoring_version)
@@ -308,7 +315,7 @@ export function ResultsPage({
               </div>
             )}
             {!runId && (
-              <section className="card">
+              <section className="card results-placeholder">
                 <CardHead title="Select a run" />
                 <p>
                   Choose a saved experiment to review its outcome and ordered
@@ -321,7 +328,7 @@ export function ResultsPage({
                 {traceOrigin?.runId === runId ? (
                   <button
                     className="text-button history-return"
-                    onClick={() => onNavigate(`/results/groups/${encodeURIComponent(traceOrigin.groupId)}`)}
+                    onClick={() => onNavigate(`/results/groups/${encodeURIComponent(traceOrigin.groupId)}${traceOrigin.groupSearch}`)}
                   >
                     Back to group
                   </button>
@@ -337,11 +344,20 @@ export function ResultsPage({
                     Back to run history
                   </button>
                 )}
-                <p className="selected-record">
-                  {selectedRun.id} · Case {selectedRun.scenario_id} ·{" "}
-                  {selectedRun.mode} ·{" "}
-                  {selectedRun.model || "Model unavailable"}
-                </p>
+                <header className="card result-header">
+                  <div>
+                    <span className="result-id">{selectedRun.id}</span>
+                    <h2>{selectedRun.scenario_id ? `Case ${selectedRun.scenario_id}` : selectedRun.id}</h2>
+                    <p>
+                      {selectedRun.model || "Model unavailable"}
+                      {selectedRun.execution_time_ms != null && <> · {selectedRun.execution_time_ms} ms</>}
+                    </p>
+                  </div>
+                  <div className="result-condition-list">
+                    {selectedRun.mode && <span className="result-condition" data-condition={selectedRun.mode.toLowerCase()}>{selectedRun.mode}</span>}
+                    <span className="group-dashboard-status" data-status={selectedRun.status}>{selectedRun.status || "Status unavailable"}</span>
+                  </div>
+                </header>
                 <RunInspection
                   key={selectedRun.run_id}
                   selectedRun={selectedRun}
@@ -352,18 +368,22 @@ export function ResultsPage({
           </div>
         </section>
       )}
-      {view === "groups" && (
+      {previewPath && <BatchPreviewResults path={path} results={batchPreviews} />}
+      {view === "groups" && !identifier && !filter && <BatchPreviewHistory results={batchPreviews} />}
+      {batchId && <GroupBatchResults runner={runner} batchId={batchId} />}
+      {view === "groups" && !previewPath && !batchId && (
         <GroupResults
           runner={runner}
           groupId={identifier}
           activityMatches={filter ? matchingGroups : null}
           activityLoading={Boolean(filter && !activity && !activityError)}
           showRerunCounts={filter?.metric === "reruns"}
-          onNavigate={onNavigate}
+          onNavigate={(target) => onNavigate(filter ? target + search : target)}
           condition={attemptFilter?.groupId === identifier ? attemptFilter?.condition ?? null : null}
           onConditionChange={(condition) => setAttemptFilter({ groupId: identifier, condition })}
+          onReopenGroup={(id) => onDashboard(`/dashboard?group=${encodeURIComponent(id)}`)}
           onTrace={(id) => {
-            setTraceOrigin({ runId: id, groupId: identifier });
+            setTraceOrigin({ runId: id, groupId: identifier, groupSearch: filter ? search : "" });
             openRun(id);
           }}
         />
@@ -382,7 +402,7 @@ export function ResultsPage({
         />
       )}
       <footer>
-        <span>PoisonTrace</span>
+        <span>Litmus</span>
       </footer>
     </main>
   );

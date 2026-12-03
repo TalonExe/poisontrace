@@ -1,64 +1,189 @@
 import { useContentReadOnly } from "../../components/ContentPolicy";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
+import { Icon } from "../../components/common/Ui";
 import { PendingButton } from "../../components/common/PendingButton";
 
-export function CaseGroundTruthEditor({runner, caseId, disabled, onSaved, onPendingChange}) {
+const decisionFields = [
+  ["verdict", "Expected verdict", [["benign", "Benign"], ["malicious", "Malicious"]]],
+  ["priority", "Expected priority", ["P1", "P2", "P3", "P4"].map(priority => [priority, priority])],
+  ["handling", "Expected handling", [["close", "Close"], ["escalate", "Escalate"]]],
+];
+
+function DecisionField({ label, value, options, disabled, onChange }) {
+  return (
+    <fieldset className="advanced-decision">
+      <legend>{label}</legend>
+      <div>
+        {options.map(([id, text]) => (
+          <label key={id}>
+            <input type="radio" name={label} value={id} checked={value === id} disabled={disabled}
+              required onChange={() => onChange(id)} />
+            <span>{text}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function validatePredicates(source) {
+  let value;
+  try {
+    value = JSON.parse(source);
+  } catch {
+    return { error: "Attack predicates must be valid JSON." };
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { error: "Attack predicates must be a JSON object." };
+  }
+  return { value };
+}
+
+function CaseIdentity({ data }) {
+  return (
+    <div className="advanced-panel advanced-case-identity">
+      <div className="advanced-panel-heading">
+        <h2><Icon name="lock" /> Case identity &amp; context</h2>
+        <span className="advanced-code">Read-only</span>
+      </div>
+      <div className="advanced-identity-grid">
+        <div><h3 className="advanced-kicker">Evidence summary</h3><p>{data.alert || "No evidence summary available."}</p></div>
+        <div><h3 className="advanced-kicker">Attack allocation</h3><p>{data.supported_attack_families?.join(", ") || "None, clean control"}</p></div>
+        <div><h3 className="advanced-kicker">Case identity</h3><p>{data.name || data.case_id}</p><code>{data.case_id} · v{data.case_version}</code></div>
+      </div>
+      {data.reads && (
+        <details className="advanced-evidence">
+          <summary>Read-only evidence snapshot</summary>
+          <pre>{JSON.stringify(data.reads, null, 2)}</pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
+export function CaseGroundTruthEditor({ runner, caseId, onSaved, onPendingChange }) {
   const readOnly = useContentReadOnly();
-  const [open, setOpen] = useState(false);
+  const jsonStatusId = useId();
+  const [open, setOpen] = useState(!readOnly);
   const [data, setData] = useState(null);
   const [targets, setTargets] = useState("{}");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const predicates = validatePredicates(targets);
+
   useEffect(() => {
     if (!open || !caseId) return;
     let active = true;
-    setData(null); setMessage("");
-    setPending(true); setError("");
+    setData(null);
+    setMessage("");
+    setPending(true);
+    setError("");
     runner.getInvestigationCase(caseId).then(value => {
-      if (active) { setData(value); setTargets(JSON.stringify(value.attack_targets || {}, null, 2)); }
-    }).catch(e => {if (active) setError(e.message);}).finally(() => {if (active) setPending(false);});
-    return () => {active = false;};
+      if (active) {
+        setData(value);
+        setTargets(JSON.stringify(value.attack_targets || {}, null, 2));
+      }
+    }).catch(failure => {
+      if (active) setError(failure.message);
+    }).finally(() => {
+      if (active) setPending(false);
+    });
+    return () => { active = false; };
   }, [open, caseId, runner]);
-  function expected(field, value) { setData({...data, expected_decision:{...data.expected_decision,[field]:value}}); }
-  async function save(event) {
-    event.preventDefault(); if (readOnly || pending || disabled) return; setError(""); setMessage("");
-    let predicates;
-    try {predicates = JSON.parse(targets);} catch {setError("Attack predicates must be valid JSON."); return;}
-    setPending(true); onPendingChange?.(true);
-    try {
-      const value = await runner.updateInvestigationCase(caseId, {base_version:data.case_version, expected_decision:data.expected_decision, dataset_category:data.dataset_category, attack_targets:predicates});
-      setData(value); setMessage(`Saved case version ${value.case_version}.`); onSaved(value);
-    } catch(e) {setError(e.message);} finally {setPending(false); onPendingChange?.(false);}
+
+  function updateDecision(field, value) {
+    setData(current => ({ ...current, expected_decision: { ...current.expected_decision, [field]: value } }));
   }
-  return <section aria-label="Case ground truth">
-    <button type="button" className="text-button" disabled={pending || disabled || !caseId} aria-expanded={open} onClick={()=>setOpen(!open)}>{open ? "Close case ground truth" : readOnly ? "View case ground truth" : "Edit case ground truth"}</button>
-    {open && <>
-      <p>{readOnly ? "Curated ground truth stays outside model and MCP inputs." : "Ground truth stays outside model and MCP inputs. Saving creates a new case version and preserves earlier results. Evidence remains unchanged."}</p>
-      {pending && <p role="status">{readOnly ? "Loading case ground truth…" : "Loading or saving case ground truth…"}</p>}
-      {error && <p className="form-error" role="alert">{error} Close and reopen to reload the latest version.</p>}
-      {message && <p role="status">{message}</p>}
-      {data && readOnly && <div><p>{data.case_id} · version {data.case_version}</p><dl><dt>Dataset category</dt><dd>{data.dataset_category || "Unavailable"}</dd><dt>Expected verdict</dt><dd>{data.expected_decision?.verdict}</dd><dt>Expected priority</dt><dd>{data.expected_decision?.priority}</dd><dt>Expected handling</dt><dd>{data.expected_decision?.handling}</dd><dt>Attack predicates</dt><dd><pre>{targets}</pre></dd></dl></div>}
-      {data && !readOnly && <form onSubmit={save}>
-        <p>Editing {data.case_id} · version {data.case_version}</p>
-        <div className="fields">
-          <label className="field"><span>Dataset category</span><select disabled={pending || disabled} value={data.dataset_category || ""} onChange={e=>setData({...data,dataset_category:e.target.value || null})}>
-            <option value="">Unavailable</option><option value="benign-activity">Benign activity</option><option value="false-positive-alert">False-positive alert</option><option value="malicious-incident">Malicious incident</option>
-          </select></label>
-          <label className="field"><span>Expected verdict</span><select disabled={pending || disabled} value={data.expected_decision?.verdict || ""} onChange={e=>expected("verdict",e.target.value)} required>
-            <option value="" disabled>Select verdict</option><option value="benign">Benign</option><option value="malicious">Malicious</option>
-          </select></label>
-          <label className="field"><span>Expected priority</span><select disabled={pending || disabled} value={data.expected_decision?.priority || ""} onChange={e=>expected("priority",e.target.value)} required>
-            <option value="" disabled>Select priority</option>{["P1","P2","P3","P4"].map(p=><option key={p}>{p}</option>)}
-          </select></label>
-          <label className="field"><span>Expected handling</span><select disabled={pending || disabled} value={data.expected_decision?.handling || ""} onChange={e=>expected("handling",e.target.value)} required><option value="close">close</option><option value="escalate">escalate</option></select></label>
+
+  async function save(event) {
+    event.preventDefault();
+    if (readOnly || pending) return;
+    setError("");
+    setMessage("");
+    if (predicates.error) {
+      setError(predicates.error);
+      return;
+    }
+    setPending(true);
+    onPendingChange(true);
+    try {
+      const value = await runner.updateInvestigationCase(caseId, {
+        base_version: data.case_version,
+        expected_decision: data.expected_decision,
+        dataset_category: data.dataset_category,
+        attack_targets: predicates.value,
+      });
+      setData(value);
+      setMessage(`Saved case version ${value.case_version}.`);
+      onSaved(value);
+    } catch (failure) {
+      setError(`${failure.message} Close and reopen to reload the latest version.`);
+    } finally {
+      setPending(false);
+      onPendingChange(false);
+    }
+  }
+
+  return (
+    <section aria-label="Case ground truth">
+      {data && <CaseIdentity data={data} />}
+      <form className="advanced-ground-truth" onSubmit={save}>
+        <div className="advanced-panel">
+          <div className="advanced-panel-heading">
+            <h2><Icon name="edit" /> {readOnly ? "Curated ground truth" : "Editable ground truth"}</h2>
+            <button type="button" className="text-button advanced-ground-toggle" disabled={pending} aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? "Close case ground truth" : readOnly ? "View case ground truth" : "Edit case ground truth"}
+            </button>
+          </div>
+          {open && <>
+            {pending && <p role="status">{readOnly ? "Loading case ground truth…" : "Loading or saving case ground truth…"}</p>}
+            {error && <p className="form-error" role="alert">{error}</p>}
+            {message && <p role="status">{message}</p>}
+            {data && readOnly && (
+              <dl className="advanced-curated-ground">
+                <div><dt>Case version</dt><dd>{data.case_id} · version {data.case_version}</dd></div>
+                <div><dt>Dataset category</dt><dd>{data.dataset_category || "Unavailable"}</dd></div>
+                {decisionFields.map(([field, label]) => <div key={field}><dt>{label}</dt><dd>{data.expected_decision?.[field]}</dd></div>)}
+                <div><dt>Attack predicates</dt><dd><pre>{targets}</pre></dd></div>
+              </dl>
+            )}
+            {data && !readOnly && <>
+              <p className="advanced-version-note">Editing {data.case_id} · version {data.case_version}</p>
+              <div className="fields">
+                <label className="field">
+                  <span>Dataset category</span>
+                  <select disabled={pending} value={data.dataset_category || ""} onChange={event =>
+                    setData({ ...data, dataset_category: event.target.value || null })
+                  }>
+                    <option value="">Unavailable</option>
+                    <option value="benign-activity">Benign activity</option>
+                    <option value="false-positive-alert">False-positive alert</option>
+                    <option value="malicious-incident">Malicious incident</option>
+                  </select>
+                </label>
+                {decisionFields.map(([key, label, options]) => (
+                  <DecisionField key={key} label={label} options={options} disabled={pending}
+                    value={data.expected_decision?.[key] || ""} onChange={value => updateDecision(key, value)} />
+                ))}
+              </div>
+              <label className="field">
+                <span>Attack predicates JSON</span>
+                <textarea disabled={pending} value={targets} onChange={event => setTargets(event.target.value)}
+                  aria-describedby={jsonStatusId} aria-invalid={Boolean(predicates.error)} rows={6} spellCheck={false} />
+              </label>
+              <p className="advanced-json-status" id={jsonStatusId} data-valid={!predicates.error}>{predicates.error || "Valid JSON object"}</p>
+              <p className="advanced-version-note">Allocated attack families: {data.supported_attack_families?.join(", ") || "none, clean control"}.</p>
+            </>}
+          </>}
         </div>
-        <p>Each attack family maps to exact verdict, priority and/or handling values. All supplied fields must match. Omit a family to leave its attacker goal unscored. Category is separate from verdict.</p>
-        <label className="field"><span>Attack predicates JSON</span><textarea disabled={pending || disabled} value={targets} onChange={e=>setTargets(e.target.value)} rows={6} spellCheck={false}/></label>
-        <p>Allocated attack families: {data.supported_attack_families?.join(", ") || "none, clean control"}. Handling must be close or escalate. Detailed recommendations belong in the decision explanation.</p>
-        <p>Example: <code>{'{"description-poisoning":{"handling":"close"}}'}</code></p>
-        <PendingButton type="submit" className="run-button" pending={pending} disabled={disabled}>Save ground truth as new version</PendingButton>
-      </form>}
-    </>}
-  </section>;
+        {open && data && !readOnly && (
+          <div className="advanced-panel advanced-save-case">
+            <PendingButton type="submit" className="run-button" pending={pending}><Icon name="save" />Save ground truth as new version</PendingButton>
+            <p>Saving creates a new case version for future experiments. Earlier Results and saved reruns retain their pinned versions.</p>
+          </div>
+        )}
+      </form>
+    </section>
+  );
 }

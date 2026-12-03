@@ -17,6 +17,9 @@ Results Groups reopens progress/comparisons after refresh. Setup and explicit re
 | GET /api/run-groups/{group_id} | Owned attempts, progress, compatibility and comparison. |
 | POST /api/run-groups/{group_id}/execute | New intent appends the saved schedule; accepts only optional credential_id; HTTP 202 returns job_id/group_id. |
 | GET /api/investigation-jobs/{job_id} | Owner-authorized durable job status. |
+| POST /api/run-groups/batches | Accepts ordered case IDs and versions with shared settings and evaluation fixture identity. Returns HTTP 202 and the batch job ID. |
+| GET /api/run-groups/batches | Owner-filtered saved batches. |
+| GET /api/run-groups/batches/{batch_id} | Aggregate and per-case progress with matched group IDs. |
 
 A local offline selection example, used with an explicit Idempotency-Key:
 
@@ -25,6 +28,8 @@ A local offline selection example, used with an explicit Idempotency-Key:
 ```
 
 case_version rejects stale setup. Boolean repeats, duplicates, unsupported selections and mismatched credentials fail before allocation. Body/string limits are 4,096/200 UTF-8 bytes. Exact owner-intent/input repeats reopen the same job, including terminal jobs. Conflicting reuse fails. Single/group submissions share one outstanding queued/active slot; excess work is rejected without a waiting queue or partial group allocation.
+
+Batch submission takes two or more unique Malicious cases in `cases`, each with `case_id` and `case_version`. Shared settings use the single-group fields. When Poisoned or Defended is scheduled, the request includes the selected `payload_id` and `attack_family`. The server checks every plan before allocating the batch job and all child groups in one transaction. The batch occupies the same outstanding slot as other jobs and permits at most 15 attempts. Hosted batches permit one repeat.
 
 ## Pinned inputs and compatibility
 
@@ -43,6 +48,8 @@ Job, parent and all slots allocate in one immediate SQLite transaction. Every at
 A schedule can finish with failed runs; finished never means every decision was correct. Startup/lease recovery preserves linked results, marks active slots interrupted with uncertain provider outcome and unstarted slots missing. Interrupted work never automatically replays. Queued undispatched jobs may start after restart. An explicit rerun requires a new intent and may incur additional charges.
 
 An older request-bound group may retain a running label without a durable job. An owner-authorized explicit rerun may append when shared admission is free. Older missing slots and unavailable scores remain unchanged. No legacy replay occurs.
+
+Batch attempts retain their own group and job association. A saved failure counts toward progress and execution continues. On interruption, finished groups remain finished and the remaining groups retain interrupted or missing slots. An analyst can rerun one case's group through the regular endpoint. Batch progress describes its original job's attempts.
 
 ## Counts and measurements
 

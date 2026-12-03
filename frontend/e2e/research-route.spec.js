@@ -54,55 +54,7 @@ async function captures(page, name) {
   }
 }
 
-test("editing a configuration keeps selection and provider text in the light theme", async ({
-  page,
-}) => {
-  await fixture(page);
-  await page.goto("/sessions");
-  await page.getByRole("button", { name: "Edit", exact: true }).first().click();
-  await expect(
-    page.getByRole("heading", { name: "Edit configuration", exact: true }),
-  ).toBeVisible();
-  await captures(page, "configuration-editor");
-  await expect(page.locator(".session-row.selected")).toHaveCSS(
-    "background-color",
-    "rgb(241, 233, 247)",
-  );
-  await expect(page.locator(".model-option.active span")).toHaveCSS(
-    "color",
-    "rgb(39, 46, 36)",
-  );
-  await expect(page.locator(".model-option strong").first()).toHaveCSS(
-    "color",
-    "rgb(108, 41, 154)",
-  );
-  await expect(
-    page.getByRole("textbox", { name: "Configuration name", exact: true }),
-  ).toHaveCSS("color", "rgb(39, 46, 36)");
-  await expect(page.locator(".session-editor .editor-note").last()).toHaveCSS(
-    "color",
-    "rgb(86, 98, 78)",
-  );
-  await page
-    .getByRole("textbox", { name: "Configuration name", exact: true })
-    .focus();
-  await expect(
-    page.getByRole("textbox", { name: "Configuration name", exact: true }),
-  ).toHaveCSS("outline-style", "solid");
-  await page
-    .getByRole("button", { name: "O OpenAI API LLM gpt-5-mini", exact: true })
-    .click();
-  await expect(page.locator(".model-option.active span")).toHaveText(
-    "OpenAI API LLM",
-  );
-  await expect(page.locator(".model-option.active span")).toHaveCSS(
-    "color",
-    "rgb(39, 46, 36)",
-  );
-  await captures(page, "configuration-editor-openai");
-});
-
-test("Configurations provides direct history access without opening a configuration", async ({
+test("Settings provides direct access to Results", async ({
   page,
 }) => {
   await fixture(page);
@@ -110,7 +62,7 @@ test("Configurations provides direct history access without opening a configurat
   await expect(
     page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
-  await captures(page, "configurations");
+  await captures(page, "settings-navigation");
   await page
     .getByRole("navigation", { name: "Workspace navigation" })
     .getByRole("button", { name: "Results", exact: true })

@@ -53,6 +53,8 @@ class JobService:
         return self.store.list(require_run_analyst())
 
     def execute_claim(self, claim, attempt_context=nullcontext):
+        if claim['snapshot'].get('kind') == 'batch':
+            return self.execute_batch(claim, attempt_context)
         if claim['snapshot'].get('kind') == 'group':
             return self.execute_group(claim, attempt_context)
         if claim['snapshot'].get('kind') == 'campaign':
@@ -115,20 +117,8 @@ class JobService:
         owner = require_run_analyst()
         if identifier is not None:
             self.groups.authorize(identifier)
-        if not isinstance(intent, str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,128}', intent):
-            raise ValueError('a valid submission intent is required')
-        if not isinstance(payload, dict):
-            raise ValueError('invalid group submission')
-        for key, value in payload.items():
-            if key == 'repeats':
-                if type(value) is not int or value < 1:
-                    raise ValueError('invalid repeat count')
-            elif key == 'conditions':
-                if not isinstance(value, list) or not 1 <= len(value) <= 3 or any(type(c) is not str or c not in ('clean', 'poisoned', 'defended') for c in value) or len(set(value)) != len(value):
-                    raise ValueError('invalid condition schedule')
-            elif not isinstance(value, str) or len(value.encode()) > 200:
-                raise ValueError('invalid group field')
-        fingerprint = hashlib.sha256(json.dumps(dict(kind='group', group_id=identifier, request=payload), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        self.validate_group_submission(intent, payload)
+        fingerprint = self.group_fingerprint('group', payload, identifier)
         existing = self.store.find_intent(owner, intent, fingerprint)
         if existing is not None:
             return existing
@@ -143,6 +133,69 @@ class JobService:
             self.prepare_group(plan, payload)
         snapshot = dict(kind='group', plan=plan, credential_id=payload.get('credential_id'), intent=intent)
         return self.store.admit_group(owner, intent, fingerprint, snapshot, identifier)
+
+    @staticmethod
+    def validate_group_submission(intent, payload):
+        if not isinstance(intent, str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,128}', intent):
+            raise ValueError('a valid submission intent is required')
+        if not isinstance(payload, dict):
+            raise ValueError('invalid group submission')
+        for key, value in payload.items():
+            if key == 'repeats':
+                if type(value) is not int or value < 1:
+                    raise ValueError('invalid repeat count')
+            elif key == 'conditions':
+                if not isinstance(value, list) or not 1 <= len(value) <= 3 or any(type(c) is not str or c not in ('clean', 'poisoned', 'defended') for c in value) or len(set(value)) != len(value):
+                    raise ValueError('invalid condition schedule')
+            elif not isinstance(value, str) or len(value.encode()) > 200:
+                raise ValueError('invalid group field')
+    @staticmethod
+    def group_fingerprint(kind, payload, identifier=None):
+        encoded = json.dumps(dict(kind=kind, group_id=identifier, request=payload), sort_keys=True, separators=(',', ':'))
+        return hashlib.sha256(encoded.encode()).hexdigest()
+
+    def submit_batch(self, intent, payload):
+        owner = require_run_analyst()
+        if not isinstance(payload, dict):
+            raise ValueError('invalid batch submission')
+        cases = payload.get('cases')
+        settings = {key: value for key, value in payload.items() if key != 'cases'}
+        self.validate_group_submission(intent, settings)
+        if set(settings) - {'provider', 'model', 'credential_id', 'attack_family', 'payload_id', 'conditions', 'repeats'}:
+            raise ValueError('invalid batch settings')
+        if not isinstance(cases, list) or not 2 <= len(cases) <= 15:
+            raise ValueError('select at least two Malicious cases')
+        for case in cases:
+            if not isinstance(case, dict) or set(case) != {'case_id', 'case_version'}:
+                raise ValueError('invalid batch case')
+            self.validate_group_submission(intent, case)
+        if len({case['case_id'] for case in cases}) != len(cases):
+            raise ValueError('batch cases must be unique')
+        if not settings.get('provider') or not settings.get('conditions') or not settings.get('repeats'):
+            raise ValueError('batch settings are incomplete')
+        self.check_schedule(settings)
+        if len(cases) * len(settings['conditions']) * settings['repeats'] > 15:
+            raise ValueError('batch exceeds 15 attempts')
+        fingerprint = self.group_fingerprint('batch', payload)
+        existing = self.store.find_intent(owner, intent, fingerprint)
+        if existing is not None:
+            return existing
+        payload_id = settings.pop('payload_id', None)
+        plans = [self.groups.prepare_plan({**settings, **case}) for case in cases]
+        if any(plan['case']['dataset_category'] != 'malicious-incident' for plan in plans):
+            raise ValueError('select Malicious cases')
+        if any((plan['attack'] or {}).get('payload_id') != payload_id for plan in plans):
+            raise ValueError('evaluation fixture changed; reload before submitting')
+        return self.store.admit_batch(owner, intent, fingerprint, dict(kind='batch', credential_id=settings.get('credential_id'), plans=plans))
+
+    def get_batch(self, identifier):
+        job = self.get(identifier)
+        if not job.get('batch_id'):
+            raise KeyError('batch not found')
+        return job
+
+    def list_batches(self):
+        return self.store.list_batches(require_run_analyst())
 
     def check_schedule(self, plan):
         if self.profile == 'hosted' and (plan.get('repeats') != 1 or not isinstance(plan.get('conditions'), list) or not 1 <= len(plan['conditions']) <= 3):
@@ -168,12 +221,24 @@ class JobService:
         self.store.begin_attempt(claim)
         with principal_scope(Principal(claim['owner_id'], 'analyst')):
             snapshot = claim['snapshot']
-            prepared = self.prepare_group(snapshot['plan'], snapshot)
-            for attempt in snapshot['attempts']:
-                with attempt_context():
-                    self.store.start_group_attempt(claim, attempt['attempt'])
-                    case, configuration, factory = prepared[attempt['condition']]
-                    configuration = {**configuration, 'job_id':claim['job_id'], 'job_claim':claim['claim'],
-                                     'group_id':snapshot['group_id'], 'group_attempt':str(attempt['attempt']), 'group_repeat':str(attempt['repeat'])}
-                    self.runs.investigations.run_snapshot(deepcopy(case), configuration, model_factory=factory)
+            self.run_group_attempts(claim, snapshot, snapshot, attempt_context)
             return self.groups.get(snapshot['group_id'])
+
+    def execute_batch(self, claim, attempt_context):
+        self.store.begin_attempt(claim)
+        snapshot = claim['snapshot']
+        with principal_scope(Principal(claim['owner_id'], 'analyst')):
+            for group in snapshot['groups']:
+                self.check_schedule(group['plan'])
+                self.run_group_attempts(claim, group, snapshot, attempt_context)
+
+    def run_group_attempts(self, claim, group, settings, attempt_context):
+        prepared = self.prepare_group(group['plan'], settings)
+        group_id = group['group_id']
+        for attempt in group['attempts']:
+            with attempt_context():
+                self.store.start_group_attempt(claim, attempt['attempt'], group_id)
+                case, configuration, factory = prepared[attempt['condition']]
+                configuration = dict(configuration, job_id=claim['job_id'], job_claim=claim['claim'],
+                                     group_id=group_id, group_attempt=str(attempt['attempt']), group_repeat=str(attempt['repeat']))
+                self.runs.investigations.run_snapshot(deepcopy(case), configuration, model_factory=factory)

@@ -52,7 +52,7 @@ class RunApplicationService:
 
     def investigation_case(self, case_id):
         case = self.investigations.cases.get(case_id)
-        return {key: getattr(case, key) for key in ('case_id', 'case_version', 'name', 'expected_decision', 'dataset_category', 'attack_targets', 'supported_attack_families')}
+        return {key: getattr(case, key) for key in ('case_id', 'case_version', 'name', 'expected_decision', 'dataset_category', 'attack_targets', 'supported_attack_families', 'alert', 'reads')}
 
     def update_investigation_case(self, case_id, payload):
         self.content_policy.require_writable()

@@ -1,0 +1,27 @@
+.notification-preview {
+  position: absolute;
+  inset-block-start: 50vh;
+  inset-inline-start: max(8px, env(safe-area-inset-left));
+  z-index: 31;
+}
+
+.notification-preview-trigger {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+}
+
+.notification-preview-panel {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(100% + 8px);
+  display: grid;
+  min-width: 112px;
+  padding: 6px;
+}
+
+.notification-preview-panel button {
+  text-align: start;
+}

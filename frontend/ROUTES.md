@@ -1,6 +1,6 @@
 # Frontend routes
 
-PoisonTrace uses TanStack Router in `src/utils/router.js` with a small code-based route tree. The page shell remains responsible for authentication and page composition while TanStack Router owns browser history and the supported route contract.
+Litmus uses TanStack Router in `src/utils/router.js` with a small code-based route tree. The page shell remains responsible for authentication and page composition while TanStack Router owns browser history and the supported route contract.
 
 | Route        | Responsibility                                                                      | Access        |
 | ------------ | ----------------------------------------------------------------------------------- | ------------- |
@@ -10,9 +10,13 @@ PoisonTrace uses TanStack Router in `src/utils/router.js` with a small code-base
 | `/sessions`  | Legacy Settings entry point                                                        | Analyst       |
 | `/dashboard/single` | Set up one investigation, including the offline sample                       | Analyst       |
 | `/dashboard` | Configure and launch matched investigation groups                                  | Analyst       |
+| `/results` | Review pooled historical measures | Analyst |
+| `/results/campaigns` | Review saved metadata campaigns | Analyst |
 | `/results/runs` | Reopen saved runs and dashboard attempt selections                                | Analyst       |
 | `/results/groups` | Review matched groups and dashboard group selections                             | Analyst       |
 | `/scenarios` | View the local scenario library and display configuration                           | Authenticated |
+
+Group details can open `/dashboard?group=<group-id>` to review a pinned saved plan for an explicit rerun. The Single run preview opens `/dashboard?case=<case-id>` with that case selected in a new matched group.
 
 Unknown paths normalize to `/login`. The app checks the local authentication seam before rendering protected pages. Sign-out clears the local session, drops the selected session, and replaces the current URL with `/login`.
 
