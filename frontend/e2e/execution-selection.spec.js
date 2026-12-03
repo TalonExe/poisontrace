@@ -85,7 +85,7 @@ const cases = [
     ],
   },
 ];
-async function fixture(page) {
+async function fixture(page, savedConfigurations = configurations) {
   let available = true;
   const requests = [];
   await page.addInitScript(
@@ -93,7 +93,7 @@ async function fixture(page) {
       if (localStorage.getItem("poisontrace.account.analyst:researcher.poisontrace.synthetic.sessions") === null)
         localStorage.setItem("poisontrace.account.analyst:researcher.poisontrace.synthetic.sessions", JSON.stringify(configs));
     },
-    configurations,
+    savedConfigurations,
   );
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
@@ -143,6 +143,24 @@ async function fixture(page) {
     },
   };
 }
+
+test("a fresh account can use a saved provider key in single and matched-group execution", async ({ page }) => {
+  const { requests } = await fixture(page, []);
+  await page.goto("/dashboard/single");
+  const select = page.getByRole("combobox", { name: "Execution model and credential" });
+  await select.selectOption("credential:o-ref");
+  await page.getByRole("button", { name: "Run MCP investigation", exact: true }).click();
+  await expect.poll(() => requests.at(-1)?.body).toMatchObject({
+    provider: "openai", model: "gpt-5-mini", credential_id: "o-ref",
+  });
+  await page.getByRole("button", { name: "Matched group", exact: true }).click();
+  await expect(select).toHaveValue("credential:o-ref");
+  await page.getByRole("button", { name: "Run matched group", exact: true }).click();
+  await expect.poll(() => requests).toHaveLength(2);
+  expect(requests.at(-1).body).toMatchObject({
+    provider: "openai", model: "gpt-5-mini", credential_id: "o-ref",
+  });
+});
 for (const single of [false, true]) {
   test(`${single ? "single MCP" : "group"} switches model and credential together without losing setup`, async ({
     page,

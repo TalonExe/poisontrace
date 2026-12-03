@@ -63,9 +63,21 @@ export function ExecutionSelection({
   );
   const offlineOnly = required?.provider === "scripted";
   const value = offlineOnly ? "scripted" : selection;
-  const providerChoice = options.configurations.find(c =>
-    resolveExecution(`config:${c.id}`, options.configurations, options.credentials).valid,
-  ) || options.configurations[0];
+  const providerOptions = [
+    ...options.credentials.filter(c => ["gemini", "openai"].includes(c.provider)).map(c => ({
+      value: `credential:${c.credential_id}`,
+      provider: c.provider,
+      label: `${c.label || (c.provider === "gemini" ? "Gemini" : "OpenAI")} · ${c.masked || "saved key"}`,
+    })),
+    ...options.configurations.map(c => ({
+      value: `config:${c.id}`,
+      provider: c.model,
+      label: `${c.name} · ${c.credentialId ? "saved credential" : "no credential"}`,
+    })),
+  ];
+  const providerChoice = providerOptions.find(option =>
+    resolveExecution(option.value, options.configurations, options.credentials).valid,
+  ) || providerOptions[0];
   return (
     <section className="execution-selection" aria-label="Execution selection">
       {required && (
@@ -81,11 +93,11 @@ export function ExecutionSelection({
           </button>
           {providerChoice ? (
             <button type="button" disabled={disabled} aria-pressed={value !== "scripted"}
-              onClick={() => { if (value === "scripted") onChange(`config:${providerChoice.id}`); }}>
+              onClick={() => { if (!execution.valid || value === "scripted") onChange(providerChoice.value); }}>
               <strong>Provider and model execution</strong><span>Uses the selected model and matching saved credential.</span>
             </button>
           ) : (
-            <div><strong>Provider and model execution</strong><span>Save an execution configuration in Settings to use a provider.</span></div>
+            <div><strong>Provider and model execution</strong><span>Save an API key in Settings to use a provider.</span></div>
           )}
         </div>
       )}
@@ -101,26 +113,23 @@ export function ExecutionSelection({
               Scripted offline · no key
             </option>
             {!offlineOnly &&
-              options.configurations.map((c) => (
+              providerOptions.map((option) => (
                 <option
-                  key={c.id}
-                  value={`config:${c.id}`}
-                  disabled={Boolean(required && c.model !== required.provider)}
+                  key={option.value}
+                  value={option.value}
+                  disabled={Boolean(required && option.provider !== required.provider)}
                 >
-                  {c.name} ·{" "}
-                  {required?.provider === c.model
+                  {option.label} ·{" "}
+                  {required?.provider === option.provider
                     ? required.model
-                    : executionModels[c.model] || c.model}{" "}
-                  · {c.credentialId ? "saved credential" : "no credential"}
+                    : executionModels[option.provider] || option.provider}
                 </option>
               ))}
             {!offlineOnly &&
               selection !== "scripted" &&
-              !options.configurations.some(
-                (c) => `config:${c.id}` === selection,
-              ) && (
+              !providerOptions.some((option) => option.value === selection) && (
                 <option value={selection}>
-                  Configuration no longer available
+                  {selection.startsWith("credential:") ? "Saved key no longer available" : "Configuration no longer available"}
                 </option>
               )}
           </select>
@@ -135,7 +144,7 @@ export function ExecutionSelection({
         </div>
       </div>
       {execution.provider !== "scripted" && !execution.valid && !options.loading && (
-        <p>Select a configuration with a current matching credential.</p>
+        <p>Select a current key for this provider.</p>
       )}
       {options.error && execution.provider !== "scripted" && (
         <p role="alert">{options.error}</p>

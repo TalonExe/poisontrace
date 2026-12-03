@@ -4,6 +4,8 @@ Current documentation snapshot (2026-12-03). Accepted ADR decisions remain autho
 
 ## Implementation and working tree
 
+Experiment lists analyst-owned API keys saved in Settings directly in the execution selector for Single run and Matched group. Fresh accounts can select a key without a browser-local configuration. Existing configurations still resolve, and group reruns keep their saved model and require a current key for its provider. The production frontend build, all 53 frontend unit tests, all seven execution-selection browser checks, and all 415 backend tests passed locally. The hosted deployment needs a new image to receive this change.
+
 ### Advanced Stitch layouts
 
 MCP research case authoring uses a searchable case picker, read-only identity and evidence, segmented ground-truth fields, JSON feedback, and versioned saves with stale-version recovery. Metadata scenarios uses a desktop table and mobile cards with validation filters and confirmed bulk deletion. Create, edit, repair, and hosted scenario details share the identity, recommendation, and tool panels. The shared sidebar keeps its desktop widths and keyboard navigation on Advanced routes.

@@ -726,7 +726,7 @@ export function ExperimentDashboard({
                         ? execution.provider === "scripted"
                           ? "No API key used"
                           : execution.credentialId
-                            ? `${execution.configuration?.name || "Saved configuration"} · matching key`
+                            ? `${execution.configuration?.name || "Saved credential"} · matching key`
                             : "Matching credential required"
                         : session.credentialId
                           ? `Reference: ${session.credentialId}`
@@ -769,7 +769,7 @@ export function ExperimentDashboard({
                     {casesLoading ? "Loading cases…" : !caseId
                       ? "Select an available synthetic case to run an investigation."
                       : !execution.valid
-                        ? "Select Scripted offline or choose a configuration with a valid API key."
+                        ? "Select Scripted offline or choose a saved API key."
                         : attacked && !attack
                           ? "Select an available option for this condition."
                           : "When the run finishes, you can open its saved result."}
