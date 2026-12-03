@@ -46,6 +46,17 @@ test("offline clears credentials and does not require configurations or credenti
     valid: true,
   });
 });
+test("fresh accounts can select saved credentials directly without a browser configuration", () => {
+  const selection = "credential:g-ref";
+  const execution = resolveExecution(selection, [], credentials);
+  assert.equal(execution.valid, true);
+  assert.equal(execution.provider, "gemini");
+  assert.equal(execution.model, "gemini-3.5-flash-lite");
+  assert.equal(execution.credentialId, "g-ref");
+  assert.equal(resolveExecution(selection, [], []).valid, false);
+  assert.equal(resolveExecution(selection, [], credentials, { provider: "openai", model: "saved" }).valid, false);
+  assert.equal(resolveExecution(selection, [], credentials, { provider: "gemini", model: "saved" }).model, "saved");
+});
 test("mismatched, missing and revoked references cannot be forwarded", () => {
   for (const [id, refs] of [
     ["config:wrong", credentials],

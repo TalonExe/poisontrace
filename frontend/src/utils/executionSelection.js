@@ -14,9 +14,13 @@ export function resolveExecution(
   const configuration = configurations.find(
     (c) => `config:${c.id}` === selection,
   );
+  const directCredential = credentials.find(
+    (c) => `credential:${c.credential_id}` === selection,
+  );
+  const selectedProvider = configuration?.model ?? directCredential?.provider;
   const provider =
     required?.provider ||
-    (selection === "scripted" ? "scripted" : configuration?.model);
+    (selection === "scripted" ? "scripted" : selectedProvider);
   const model = required?.model || executionModels[provider];
   if (provider === "scripted")
     return {
@@ -26,14 +30,14 @@ export function resolveExecution(
       configuration: undefined,
       valid: true,
     };
-  const credential = credentials.find(
+  const credential = directCredential ?? credentials.find(
     (c) =>
       c.credential_id === configuration?.credentialId &&
       c.provider === provider,
   );
   const valid =
     ["gemini", "openai"].includes(provider) &&
-    configuration?.model === provider &&
+    selectedProvider === provider &&
     Boolean(credential);
   return {
     provider,
