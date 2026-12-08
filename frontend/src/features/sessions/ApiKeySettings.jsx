@@ -15,6 +15,7 @@ export function ApiKeySettings({
   onReload,
   onSave,
   onRevoke,
+  chatgptCard,
 }) {
   const [draft, setDraft] = useState(null);
   const [pending, setPending] = useState(false);
@@ -56,9 +57,11 @@ export function ApiKeySettings({
   };
 
   return (
-    <section className="api-key-settings" aria-labelledby="api-keys-heading">
-      <h2 id="api-keys-heading">Model provider API keys</h2>
-      <p>Use your own key to run investigations with Gemini or OpenAI.</p>
+    <section className="api-key-settings" data-chatgpt={Boolean(chatgptCard)} aria-labelledby="api-keys-heading">
+      <h2 id="api-keys-heading">{chatgptCard ? "Model Provider Credentials" : "Model provider API keys"}</h2>
+      <p>{chatgptCard
+        ? "Manage your Gemini API keys and ChatGPT subscription access."
+        : "Use your own key to run investigations with Gemini or OpenAI."}</p>
       {loading && <p role="status">Loading API keys…</p>}
       {loadError && (
         <p role="alert">
@@ -68,7 +71,7 @@ export function ApiKeySettings({
       )}
       {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       <div className="provider-grid">
-        {providers.map(({ id, name, icon }) => {
+        {providers.filter(({ id }) => !chatgptCard || id !== "openai").map(({ id, name, icon }) => {
           const keys = credentials.filter((credential) => credential.provider === id);
           const editing = draftProvider === id;
           const status = loading ? "Loading" : loadError ? "Status unavailable" :
@@ -146,6 +149,7 @@ export function ApiKeySettings({
             </article>
           );
         })}
+        {chatgptCard}
       </div>
     </section>
   );

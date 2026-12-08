@@ -132,7 +132,7 @@ class EncryptedSqliteSecrets:
                 "INSERT INTO credentials (credential_id, provider, label, encrypted_secret, owner_id) VALUES (?, ?, ?, ?, ?)",
                 (credential_id, provider, label, self._cipher.encrypt(secret.encode()), owner),
             )
-        return CredentialReference(credential_id, provider, label, self._mask(secret))
+        return CredentialReference(credential_id, provider, label, 'Connected' if provider == 'chatgpt-plan' else self._mask(secret))
 
     def retrieve(self, credential_id: str) -> str:
         with sqlite3.connect(self.database) as connection:
@@ -155,7 +155,8 @@ class EncryptedSqliteSecrets:
         provider, label, encrypted_secret = row
         if not self._available(encrypted_secret):
             raise CredentialNotFound("credential not found")
-        return CredentialReference(credential_id, provider, label, self._mask(self._cipher.decrypt(encrypted_secret).decode()))
+        masked = 'Connected' if provider == 'chatgpt-plan' else self._mask(self._cipher.decrypt(encrypted_secret).decode())
+        return CredentialReference(credential_id, provider, label, masked)
 
     def list(self) -> list[CredentialReference]:
         with sqlite3.connect(self.database) as connection:
@@ -165,22 +166,30 @@ class EncryptedSqliteSecrets:
             ).fetchall()
         revoked = self.ledger.revoked() if self.ledger is not None else set()
         return [
-            CredentialReference(credential_id, provider, label, self._mask(self._cipher.decrypt(secret).decode()))
+            CredentialReference(credential_id, provider, label,
+                                'Connected' if provider == 'chatgpt-plan' else self._mask(self._cipher.decrypt(secret).decode()))
             for credential_id, provider, label, secret in rows if sha256(secret).hexdigest() not in revoked
         ]
 
-    def replace(self, credential_id: str, provider: str, secret: str, label: str = "") -> CredentialReference:
+    def replace(self, credential_id: str, provider: str, secret: str, label: str = "", *, expected_secret: str | None = None) -> CredentialReference:
         if not secret:
             raise ValueError("secret cannot be empty")
         with sqlite3.connect(self.database) as connection:
             connection.execute("BEGIN IMMEDIATE")
             owner = require_analyst_owner()
+            if expected_secret is not None:
+                current = connection.execute(
+                    "SELECT encrypted_secret FROM credentials WHERE credential_id=? AND owner_id=?",
+                    (credential_id, owner),
+                ).fetchone()
+                if current is None or self._cipher.decrypt(current[0]).decode() != expected_secret:
+                    raise CredentialNotFound("credential changed")
             self._record_removal(connection, credential_id, owner)
             connection.execute(
                 "UPDATE credentials SET provider = ?, label = ?, encrypted_secret = ? WHERE credential_id = ? AND owner_id = ?",
                 (provider, label, self._cipher.encrypt(secret.encode()), credential_id, owner),
             )
-        return CredentialReference(credential_id, provider, label, self._mask(secret))
+        return CredentialReference(credential_id, provider, label, 'Connected' if provider == 'chatgpt-plan' else self._mask(secret))
 
     def revoke(self, credential_id: str) -> None:
         with sqlite3.connect(self.database) as connection:

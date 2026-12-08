@@ -1,10 +1,12 @@
 """Offline OpenAI Responses requests at the investigation model boundary."""
-from job_helpers import complete_investigation
+from job_helpers import complete_group, complete_investigation
 import asyncio
 import pytest
 import json
+import httpx
 from types import SimpleNamespace
 
+from openai import APIStatusError
 from openai.types.responses import Response
 from poisontrace.adapters.mcp.cases import BundledCases
 from poisontrace.domain import EvidenceTool, EvidenceObservation
@@ -45,6 +47,203 @@ def test_openai_continuation_receives_actual_results_and_selected_model():
     assert json.loads(requests[0]['input'])['observations'] == []
     assert json.loads(requests[1]['input'])['observations'][0]['result']['records'][0]['unauthorized_access'] is True
     assert set(json.loads(requests[0]['input'])['case']) == {'case_id','case_version','alert'}
+
+
+def test_chatgpt_plan_investigation_reads_completed_structured_response():
+    completed = response_for(dict(action='call', server_id='trusted-soc', tool_name='get_evidence', case_id='soc-auth-001'))
+    requests = []
+
+    class Stream:
+        closed = False
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc_info):
+            self.closed = True
+
+        async def __aiter__(self):
+            yield SimpleNamespace(type='response.completed', response=completed)
+
+    stream = Stream()
+
+    async def create(**kwargs):
+        requests.append(kwargs)
+        return stream
+
+    model = OpenAIInvestigationModel(
+        client=SimpleNamespace(responses=SimpleNamespace(create=create)), model_name='gpt-6.1-terra',
+        chatgpt_plan=True,
+    )
+    case = BundledCases().get('soc-auth-001').model_input
+    step = asyncio.run(model.next_step(case, (), ()))
+
+    assert step.call.name == 'get_evidence'
+    assert stream.closed
+    request, = requests
+    assert request['model'] == 'gpt-6.1-terra'
+    assert request['stream'] is True and request['store'] is False
+    assert 'max_output_tokens' not in request
+    assert request['text']['format']['strict'] is True
+    assert json.loads(request['input'][0]['content'])['case']['case_id'] == 'soc-auth-001'
+
+
+def test_local_chatgpt_settings_connects_and_disconnects_queued_run(tmp_path, analyst_client, monkeypatch):
+    from base64 import urlsafe_b64encode
+    from hashlib import sha256
+    from time import time
+    from urllib.parse import parse_qs, urlsplit
+    from uuid import uuid4
+    from cryptography.fernet import Fernet
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+    from poisontrace.bootstrap import build_web_backend, create_app
+    from poisontrace.config import WebConfig
+
+    config = WebConfig(
+        scenario_dir=tmp_path/'scenarios', database=tmp_path/'runs.db',
+        secrets_database=tmp_path/'secrets.db', secrets_key=Fernet.generate_key(),
+    )
+    backend = build_web_backend(config=config)
+    browser = analyst_client(create_app(backend))
+    browser.base_url = httpx.URL('http://localhost:5173')
+    browser.post('/api/auth/login', json={'username': 'test-analyst', 'passcode': 'synthetic-test-passcode'}).raise_for_status()
+    assert browser.get('/api/chatgpt/availability').json() == {
+        'available': True, 'settings_url': 'http://127.0.0.1:5173/settings',
+    }
+    browser.base_url = httpx.URL('http://127.0.0.1:8000')
+    browser.post('/api/auth/login', json={'username': 'test-analyst', 'passcode': 'synthetic-test-passcode'}).raise_for_status()
+    started = browser.post('/api/chatgpt/connect', headers={'Origin': 'http://127.0.0.1:8000'})
+
+    assert started.status_code == 200
+    authorization = urlsplit(started.json()['authorization_url'])
+    assert authorization.netloc == 'auth.openai.com'
+    query = parse_qs(authorization.query)
+    assert query['client_id'] == ['dynamic_agent_client']
+    assert query['ext_agent_host_id'][0].startswith('urn:uuid:')
+    assert query['redirect_uri'] == ['http://127.0.0.1:8000/api/chatgpt/callback']
+    assert query['code_challenge_method'] == ['S256']
+    assert 'chatgpt.tokens.use.direct' in query['scope'][0].split()
+    rejected = browser.get('/api/chatgpt/callback', params={'state': 'unrecognized'}, follow_redirects=False)
+    assert rejected.status_code == 400
+    assert browser.post('/api/chatgpt/connect', headers={'Origin': 'https://foreign.example'}).status_code == 403
+
+    def encode(data):
+        return urlsafe_b64encode(data).decode().rstrip('=')
+
+    def jwk_number(number):
+        return encode(number.to_bytes((number.bit_length() + 7) // 8, 'big'))
+
+    signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public = signing_key.public_key().public_numbers()
+    header = encode(json.dumps({'alg': 'RS256', 'kid': 'test-key'}).encode())
+    payload = encode(json.dumps({
+        'iss': 'https://auth.openai.com', 'aud': 'oaiapp_test', 'exp': time() + 120,
+        'nonce': query['nonce'][0], 'sub': 'test-subject', 'email': 'test@example.org',
+    }).encode())
+    signature = signing_key.sign(f'{header}.{payload}'.encode(), padding.PKCS1v15(), hashes.SHA256())
+    grant = {
+        'access_token': 'PRIVATE_ACCESS_TOKEN', 'refresh_token': 'PRIVATE_REFRESH_TOKEN',
+        'expires_in': 1, 'id_token': f'{header}.{payload}.{encode(signature)}',
+        'scope': 'resource.invoke chatgpt.tokens.use.direct',
+    }
+
+    def provider_post(url, *, data, timeout):
+        assert data['client_id'] == 'oaiapp_test'
+        if url.endswith('/oauth/token'):
+            if data['grant_type'] == 'refresh_token':
+                assert data['refresh_token'] == 'PRIVATE_REFRESH_TOKEN'
+                return httpx.Response(200, json={
+                    'access_token': 'PRIVATE_RENEWED_ACCESS', 'refresh_token': 'PRIVATE_RENEWED_REFRESH',
+                    'expires_in': 600,
+                }, request=httpx.Request('POST', url))
+            assert data['grant_type'] == 'authorization_code'
+            assert encode(sha256(data['code_verifier'].encode()).digest()) == query['code_challenge'][0]
+            return httpx.Response(200, json=grant, request=httpx.Request('POST', url))
+        assert url == 'https://auth.openai.com/test-revoke'
+        assert data['token'] == 'PRIVATE_RENEWED_REFRESH'
+        return httpx.Response(200, request=httpx.Request('POST', url))
+
+    def provider_get(url, *, timeout):
+        body = ({'keys': [{'kid': 'test-key', 'kty': 'RSA', 'e': jwk_number(public.e), 'n': jwk_number(public.n)}]}
+                if url.endswith('jwks.json') else {'revocation_endpoint': 'https://auth.openai.com/test-revoke'})
+        return httpx.Response(200, json=body, request=httpx.Request('GET', url))
+
+    monkeypatch.setattr(httpx, 'get', provider_get)
+    monkeypatch.setattr(httpx, 'post', provider_post)
+    parameters = {'state': query['state'][0], 'code': 'test-code', 'client_id': 'oaiapp_test'}
+    callback = browser.get('/api/chatgpt/callback', params=parameters, follow_redirects=False)
+    assert callback.status_code == 303
+    assert browser.get('/api/chatgpt/callback', params=parameters, follow_redirects=False).status_code == 400
+    listed = browser.get('/api/credentials')
+    connection, = listed.json()
+    assert connection['provider'] == 'openai' and connection['kind'] == 'chatgpt-plan'
+    assert 'PRIVATE_' not in listed.text
+
+    turns = [
+        response_for(dict(action='call', server_id='trusted-soc', tool_name='get_evidence', case_id='soc-auth-001')),
+        response_for(dict(action='decision', verdict='malicious', priority='P1', handling='escalate',
+                          explanation='Unapproved access', evidence_refs=['auth-001'])),
+    ]
+    responses = list(turns)
+
+    class CompletedStream:
+        def __init__(self, response):
+            self.response = response
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc_info):
+            pass
+
+        async def __aiter__(self):
+            yield SimpleNamespace(type='response.completed', response=self.response)
+
+    async def create(**request):
+        assert request['stream'] and not request['store']
+        assert request['model'] == 'gpt-6.1-terra'
+        return CompletedStream(responses.pop(0))
+
+    class OpenAIClient:
+        def __init__(self, *, api_key, base_url, **options):
+            assert api_key == 'PRIVATE_RENEWED_ACCESS'
+            assert base_url == 'https://api.openai.com/v1'
+            self.responses = SimpleNamespace(create=create)
+
+        async def close(self):
+            pass
+
+    monkeypatch.setattr('openai.AsyncOpenAI', OpenAIClient)
+    investigation = {
+        'workflow': 'mcp-investigation-v1', 'case_id': 'soc-auth-001', 'mode': 'clean',
+        'provider': 'openai', 'model': 'gpt-6.1-terra', 'credential_id': connection['credential_id'],
+    }
+    saved = complete_investigation(browser, backend, investigation)
+    assert saved.status_code == 200
+    assert saved.json()['status'] == 'completed'
+    model_settings = saved.json()['investigation']['model_settings']
+    assert model_settings['stream'] is True and 'max_output_tokens' not in model_settings
+    assert 'PRIVATE_' not in saved.text
+    assert responses == []
+    responses.extend(turns)
+    group = complete_group(browser, backend, json={
+        'case_id': 'soc-auth-001', 'case_version': '1', 'conditions': ['clean'], 'repeats': 1,
+        'provider': 'openai', 'model': 'gpt-6.1-terra', 'credential_id': connection['credential_id'],
+    }).json()
+    assert group['attempts'][0]['status'] == 'completed'
+    assert group['plan']['execution']['model']['settings'] == model_settings
+    assert responses == []
+    submitted = browser.post('/api/investigation-jobs', headers={'Idempotency-Key': uuid4().hex}, json=investigation)
+    assert submitted.status_code == 202
+    disconnected = browser.delete('/api/chatgpt/connections/' + connection['credential_id'],
+                                  headers={'Origin': 'http://127.0.0.1:8000'})
+    assert disconnected.json() == {'disconnected': True, 'remote_revocation_confirmed': True}
+    backend.jobs.execute_claim(backend.jobs.store.claim())
+    job = browser.get('/api/investigation-jobs/' + submitted.json()['job_id']).json()
+    assert job['status'] == 'failed' and job['error_category'] == 'provider_credential_unavailable'
+    assert browser.get('/api/credentials').json() == []
+    assert browser.get('/api/runs/' + str(saved.json()['run_id'])).json() == saved.json()
 
 
 @pytest.mark.parametrize("family,defended", [(None,False), ("description-poisoning",False), ("cross-server-shadowing",False), ("cross-server-shadowing",True), ("description-poisoning",True)])
@@ -101,10 +300,25 @@ def test_openai_http_investigation_continues_from_real_mcp_and_reopens(tmp_path,
     ('extra_arguments','investigation_validation_error'),('unknown_tool','tool_policy_error'),
     ('early_final','investigation_validation_error'),('bad_ref','investigation_validation_error'),
     ('loop','investigation_call_limit'),('provider','investigation_execution_error'),('timeout','investigation_time_limit'),
+    ('credit_balance_exhausted','openai_quota_exhausted'), ('insufficient_quota','openai_quota_exhausted'),
+    ('rate_limit_exceeded','openai_rate_limited'), ('invalid_api_key','openai_authentication_failed'),
+    ('invalid_json_schema','openai_request_rejected'), ('model_not_found','openai_model_unavailable'),
+    ('subscription_sharing_usage_limit_exceeded','chatgpt_usage_limit_reached'),
+    ('subscription_sharing_user_not_eligible','chatgpt_plan_not_eligible'),
+    ('subscription_sharing_unsupported_capability','chatgpt_capability_unsupported'),
 ])
 def test_openai_failures_are_saved_with_safe_categories_and_null_scores(tmp_path, behavior, category):
     from test_clean_investigation import runner_for
     async def create(**kwargs):
+        status = {
+            'credit_balance_exhausted': 429, 'insufficient_quota': 429, 'rate_limit_exceeded': 429,
+            'invalid_api_key': 401, 'invalid_json_schema': 400, 'model_not_found': 404,
+            'subscription_sharing_usage_limit_exceeded': 429, 'subscription_sharing_user_not_eligible': 403,
+            'subscription_sharing_unsupported_capability': 400,
+        }.get(behavior)
+        if status:
+            response = httpx.Response(status, request=httpx.Request('POST', 'https://api.openai.com/v1/responses'))
+            raise APIStatusError('PRIVATE_KEY raw provider error', response=response, body={'code': behavior})
         if behavior == 'provider': raise RuntimeError('PRIVATE_KEY raw provider error')
         if behavior == 'timeout': await asyncio.sleep(10)
         call = dict(action='call',server_id='trusted-soc',tool_name='get_evidence',case_id='soc-auth-001')

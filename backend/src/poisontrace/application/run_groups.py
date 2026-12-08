@@ -18,9 +18,13 @@ class RunGroupService:
         if owner is None or self.store.owner_for(identifier) != owner:
             raise KeyError('group not found')
 
-    def profile(self, provider):
+    def profile(self, provider, credential_id=None):
         runner = self.runs.investigations
-        return dict(model=deepcopy(self.profiles[provider]), approved_manifest=[asdict(t) for t in runner.manifest.approved],
+        profile_key = provider
+        if provider == 'openai' and credential_id and 'chatgpt-plan' in self.profiles:
+            if self.runs.secrets.reference(credential_id).provider == 'chatgpt-plan':
+                profile_key = 'chatgpt-plan'
+        return dict(model=deepcopy(self.profiles[profile_key]), approved_manifest=[asdict(t) for t in runner.manifest.approved],
                     limits=dict(max_calls=str(runner.max_calls), timeout_seconds=str(runner.timeout_seconds), max_output_bytes=str(runner.max_output_bytes)),
                     scoring_version='investigation-scoring-v1', decision_contract_version='canonical-handling-v2', condition_version='manifest-mcp-v1')
 
@@ -54,7 +58,7 @@ class RunGroupService:
         provider = payload['provider']
         plan = dict(version='matched-group-v1', case=asdict(case), attack=attack, provider=provider,
                     model=payload.get('model') if provider!='scripted' else 'scripted-soc-v2',
-                    conditions=conditions, repeats=repeats, execution=self.profile(provider))
+                    conditions=conditions, repeats=repeats, execution=self.profile(provider, payload.get('credential_id')))
         return plan
 
     def create(self, payload):
