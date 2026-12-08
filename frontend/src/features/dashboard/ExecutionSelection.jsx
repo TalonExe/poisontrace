@@ -67,7 +67,9 @@ export function ExecutionSelection({
     ...options.credentials.filter(c => ["gemini", "openai"].includes(c.provider)).map(c => ({
       value: `credential:${c.credential_id}`,
       provider: c.provider,
-      label: `${c.label || (c.provider === "gemini" ? "Gemini" : "OpenAI")} · ${c.masked || "saved key"}`,
+      label: c.kind === "chatgpt-plan"
+        ? `ChatGPT · ${c.label || "Connected account"}`
+        : `${c.label || (c.provider === "gemini" ? "Gemini" : "OpenAI")} · ${c.masked || "saved key"}`,
     })),
     ...options.configurations.map(c => ({
       value: `config:${c.id}`,
@@ -80,6 +82,9 @@ export function ExecutionSelection({
   ) || providerOptions[0];
   return (
     <section className="execution-selection" aria-label="Execution selection">
+      {credential?.kind === "chatgpt-plan" && (
+        <p>Using ChatGPT plan. <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">Manage usage</a></p>
+      )}
       {required && (
         <p>
           Saved group model: {required.provider} · {required.model}. The rerun

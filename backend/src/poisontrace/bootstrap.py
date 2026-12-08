@@ -28,6 +28,7 @@ from poisontrace.adapters.scenarios.repository import YamlScenarioRepository
 
 
 if TYPE_CHECKING:
+    from poisontrace.adapters.secrets.chatgpt import ChatGPTConnections
     from poisontrace.application.accounts import UserSessionService
     from poisontrace.adapters.secrets.storage import EncryptedSqliteSecrets
     from fastapi import FastAPI
@@ -68,6 +69,7 @@ class Backend:
     web_config: WebConfig
     jobs: object
     executor_factory: Callable[[], object]
+    chatgpt_connections: ChatGPTConnections | None = None
 
 
 def build_backend(
@@ -83,30 +85,41 @@ def build_backend(
     from poisontrace.application.content_policy import ContentPolicy
     content_policy = ContentPolicy(config.profile)
     scenario_service = ScenarioService(scenarios, content_policy)
+    from poisontrace.adapters.secrets.storage import EncryptedSqliteSecrets
+    from poisontrace.adapters.secrets.chatgpt import ChatGPTConnections
+    chatgpt_connections = ChatGPTConnections(secrets) if config.profile == 'local' and isinstance(secrets, EncryptedSqliteSecrets) else None
     credentials = CredentialApplicationService(secrets)
     from poisontrace.adapters.mcp.cases import BundledCases, approved_evidence_manifest
     from poisontrace.adapters.mcp.transport import LocalSocTransport
     from poisontrace.adapters.models.scripted_investigation import ScriptedInvestigationModel
+    from poisontrace.adapters.models.openai_investigation import OpenAIInvestigationModel
     from poisontrace.application.investigation import InvestigationRunner
 
     investigations = InvestigationRunner(store, BundledCases(config.database.parent / "investigation-cases"), LocalSocTransport(),
         ScriptedInvestigationModel, ToolGateway((), set()), approved_manifest=approved_evidence_manifest())
-    runs = RunApplicationService(store, scenario_service, model_factory, secrets, investigations, investigation_model_factory, content_policy=content_policy)
+
+    def chatgpt_model(model_name, credential_id):
+        return OpenAIInvestigationModel(model_name=model_name,
+                                        api_key=chatgpt_connections.access_token(credential_id), chatgpt_plan=True)
+
+    runs = RunApplicationService(store, scenario_service, model_factory, secrets, investigations, investigation_model_factory,
+                                 content_policy=content_policy, chatgpt_model_factory=chatgpt_model if chatgpt_connections else None)
     campaign_service = CampaignApplicationService(
         campaigns, store, CampaignScenarioFiles(config.scenario_dir), model_factory, runs.summary, secrets,
     )
     from poisontrace.adapters.persistence.run_groups import SqliteRunGroupStore
     from poisontrace.application.run_groups import RunGroupService
     from poisontrace.adapters.models.gemini_investigation import GeminiInvestigationModel
-    from poisontrace.adapters.models.openai_investigation import OpenAIInvestigationModel
     profiles = {provider: dict(prompt_version=model.prompt_version, settings=model.settings, prompt_snapshot=model.prompt_snapshot) for provider,model in
                 [('scripted',ScriptedInvestigationModel),('gemini',GeminiInvestigationModel),('openai',OpenAIInvestigationModel)]}
+    if chatgpt_connections:
+        profiles['chatgpt-plan'] = {**profiles['openai'], 'settings': OpenAIInvestigationModel.chatgpt_settings}
     groups = RunGroupService(SqliteRunGroupStore(config.database), runs, profiles)
     from poisontrace.adapters.persistence.jobs import SqliteJobStore
     from poisontrace.application.jobs import JobService
     jobs = JobService(SqliteJobStore(config.database), runs, groups, campaigns=campaign_service, profile=config.profile)
     from poisontrace.adapters.execution.jobs import JobExecutor
-    return Backend(config.scenario_dir, store, campaigns, secrets, credentials, scenarios, scenario_service, runs, campaign_service, groups, config, jobs, lambda: JobExecutor(config))
+    return Backend(config.scenario_dir, store, campaigns, secrets, credentials, scenarios, scenario_service, runs, campaign_service, groups, config, jobs, lambda: JobExecutor(config), chatgpt_connections)
 
 
 def build_local_secrets(config: WebConfig | None = None) -> EncryptedSqliteSecrets:

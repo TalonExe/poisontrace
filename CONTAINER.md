@@ -144,6 +144,8 @@ The browser check uses an isolated synthetic supervisor, built assets and the pr
 
 ## Analyst provider credentials
 
+On the local profile, open the app at the published `http://127.0.0.1` address and choose **Settings → Log in with ChatGPT**. Sign in to an eligible ChatGPT account and grant plan usage. Select the ChatGPT connection in **Experiment** to run with GPT-6.1 Terra. The selected account needs model access and available plan usage. Disconnect removes the local connection and requests revocation from OpenAI. Saved results remain available. This flow is available through a browser on the computer running PoisonTrace.
+
 HTTP establishes a trusted `Principal(account_id, role)` from the authenticated
 backend session. The browser cannot choose credential ownership. The encrypted
 SQLite store adds nullable `credentials.owner_id` and an owner index at startup.

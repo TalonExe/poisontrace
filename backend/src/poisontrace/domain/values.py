@@ -201,3 +201,9 @@ class InvestigationStep:
     def __post_init__(self):
         if (self.call is None) == (self.decision is None):
             raise ValueError("a model step must propose either one call or one final decision")
+
+
+class ModelProviderError(Exception):
+    def __init__(self, category: str) -> None:
+        self.category = category
+        super().__init__(category)

@@ -68,6 +68,15 @@ test("mismatched, missing and revoked references cannot be forwarded", () => {
     assert.equal(execution.credentialId, undefined);
   }
 });
+
+test("a ChatGPT connection selects GPT-6.1 Terra for a new investigation", () => {
+  const connection = { credential_id: "chatgpt-ref", provider: "openai", kind: "chatgpt-plan" };
+  const execution = resolveExecution("credential:chatgpt-ref", [], [connection]);
+  assert.equal(execution.valid, true);
+  assert.equal(execution.provider, "openai");
+  assert.equal(execution.model, "gpt-6.1-terra");
+  assert.equal(execution.credentialId, connection.credential_id);
+});
 test("reruns retain the saved model and require a current matching credential", () => {
   const saved = { provider: "openai", model: "saved-model-version" };
   assert.equal(

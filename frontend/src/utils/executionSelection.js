@@ -21,7 +21,10 @@ export function resolveExecution(
   const provider =
     required?.provider ||
     (selection === "scripted" ? "scripted" : selectedProvider);
-  const model = required?.model || executionModels[provider];
+  const credential = directCredential ?? credentials.find(
+    (c) => c.credential_id === configuration?.credentialId && c.provider === provider,
+  );
+  const model = required?.model || (credential?.kind === "chatgpt-plan" ? "gpt-6.1-terra" : executionModels[provider]);
   if (provider === "scripted")
     return {
       provider,
@@ -30,11 +33,6 @@ export function resolveExecution(
       configuration: undefined,
       valid: true,
     };
-  const credential = directCredential ?? credentials.find(
-    (c) =>
-      c.credential_id === configuration?.credentialId &&
-      c.provider === provider,
-  );
   const valid =
     ["gemini", "openai"].includes(provider) &&
     selectedProvider === provider &&

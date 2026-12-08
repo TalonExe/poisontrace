@@ -98,6 +98,7 @@ class CredentialResponse(TypedDict):
     provider: str
     label: str
     masked: str
+    kind: NotRequired[str]
 
 
 SECRET_FIELD_NAMES = frozenset({"secret", "api_key", "apiKey", "credential_secret", "plaintext"})
