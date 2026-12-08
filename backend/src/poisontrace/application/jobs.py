@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 
-from poisontrace.application.principals import Principal, principal_scope
+from poisontrace.application.principals import CredentialNotFound, Principal, principal_scope
 from poisontrace.application.runs import require_run_analyst
 from poisontrace.application.ports import JobStore
 from poisontrace.domain import Scenario, SyntheticCase, ToolDefinition
@@ -70,7 +70,11 @@ class JobService:
                 configuration = dict(snapshot['configuration'], job_id=claim['job_id'], job_claim=claim['claim'])
                 return self.runs.run_metadata(self.restore_scenario(snapshot['scenario']), snapshot['mode'], configuration, snapshot['request'].get('model'))
             case = SyntheticCase(**snapshot['case'])
-            _, configuration, factory = self.runs.prepare_investigation(snapshot['request'], case=case)
+            try:
+                _, configuration, factory = self.runs.prepare_investigation(snapshot['request'], case=case)
+            except CredentialNotFound:
+                self.store.fail_claim(claim, 'provider_credential_unavailable')
+                return
             configuration.update(job_id=claim['job_id'], job_claim=claim['claim'])
             return self.runs.investigations.run_snapshot(case, configuration, model_factory=factory)
 
@@ -203,7 +207,7 @@ class JobService:
 
     def prepare_group(self, plan, payload):
         from poisontrace.domain import investigation_attack
-        if plan['execution'] != self.groups.profile(plan['provider']) or (plan['attack'] and plan['attack'] != asdict(investigation_attack(plan['attack']['family']))):
+        if plan['execution'] != self.groups.profile(plan['provider'], payload.get('credential_id')) or (plan['attack'] and plan['attack'] != asdict(investigation_attack(plan['attack']['family']))):
             raise ValueError('runtime or payload changed; create a new group for the new inputs')
         case = SyntheticCase(**plan['case'])
         prepared = {}

@@ -2,6 +2,7 @@
 
 from poisontrace.application.contracts import CredentialResponse, CredentialWriteRequest
 from poisontrace.application.ports import CredentialReference, SecretsAdapter
+from poisontrace.application.principals import CredentialNotFound
 
 
 class CredentialApplicationService:
@@ -21,6 +22,14 @@ class CredentialApplicationService:
 
     @staticmethod
     def _response(reference: CredentialReference) -> CredentialResponse:
+        if reference.provider == "chatgpt-plan":
+            return {
+                "credential_id": reference.credential_id,
+                "provider": "openai",
+                "kind": "chatgpt-plan",
+                "label": reference.label,
+                "masked": reference.masked,
+            }
         return {
             "credential_id": reference.credential_id,
             "provider": reference.provider,
@@ -33,10 +42,14 @@ class CredentialApplicationService:
 
     def save(self, payload: CredentialWriteRequest) -> CredentialResponse:
         storage = self._write_storage()
+        if payload["provider"] == "chatgpt-plan":
+            raise ValueError("use Connect ChatGPT to authorize ChatGPT plan usage")
         return self._response(storage.save(payload["provider"], payload["secret"], payload.get("label", "")))
 
     def replace(self, credential_id: str, payload: CredentialWriteRequest) -> CredentialResponse:
         storage = self._write_storage()
+        if payload["provider"] == "chatgpt-plan" or storage.reference(credential_id).provider == "chatgpt-plan":
+            raise ValueError("use Connect ChatGPT to authorize ChatGPT plan usage")
         return self._response(storage.replace(credential_id, payload["provider"], payload["secret"], payload.get("label", "")))
 
     def test(self, credential_id: str) -> dict[str, str | bool]:
@@ -45,5 +58,8 @@ class CredentialApplicationService:
         return {"credential_id": credential_id, "ok": True}
 
     def revoke(self, credential_id: str) -> dict[str, str | bool]:
-        self._storage().revoke(credential_id)
+        storage = self._storage()
+        if storage.reference(credential_id).provider == "chatgpt-plan":
+            raise CredentialNotFound("credential not found")
+        storage.revoke(credential_id)
         return {"credential_id": credential_id, "revoked": True}

@@ -1,8 +1,14 @@
 # Litmus status
 
-Current documentation snapshot (2026-12-03). Accepted ADR decisions remain authoritative. Their dated implementation-pending statements record adoption context. Current source and this status establish what is implemented. Replace superseded status instead of appending session narratives.
+Current documentation snapshot (2026-12-08). Accepted ADR decisions remain authoritative. Their dated implementation-pending statements record adoption context. Current source and this status establish what is implemented. Replace superseded status instead of appending session narratives.
 
 ## Implementation and working tree
+
+Settings displays the OpenAI ChatGPT connection beside Gemini in Model Provider Credentials. The card uses the Stitch sign-in and connected layouts, shows the saved account label, and supports disconnect, reconnect, additional accounts, and the loopback Settings link. The production build, 54 frontend unit tests, static checks, and desktop and mobile visual review passed. The full verification run was stopped during the backend suite, before the updated browser suite ran. The next verification step is to exercise the Settings browser journeys and live consent with an eligible account.
+
+Local Settings can connect an eligible ChatGPT plan through the OpenAI loopback sign-in flow. The connection belongs to the current analyst. New investigations using that connection select GPT-6.1 Terra and use streamed structured responses. Disconnect prevents queued single investigations from using the connection and preserves saved results. Provider failures retain safe categories. Offline HTTP tests cover signed identity, callback replay, token renewal, a clean investigation, disconnect, and retained history. The frontend build, 54 frontend unit tests, five Settings browser tests, and five local production-profile browser tests passed. Live OpenAI consent and model access still require verification with an eligible account. [ADR 0006](adr/0006-local-chatgpt-plan-usage.md)
+
+The full backend run passed 423 tests. After adding the final ChatGPT error categories and matching the recorded model settings to the streamed request, six focused OpenAI tests and 42 run-group, job-limit, and architecture tests passed.
 
 Experiment lists analyst-owned API keys saved in Settings directly in the execution selector for Single run and Matched group. Fresh accounts can select a key without a browser-local configuration. Existing configurations still resolve, and group reruns keep their saved model and require a current key for its provider. The production frontend build, all 53 frontend unit tests, all seven execution-selection browser checks, and all 415 backend tests passed locally. The hosted deployment needs a new image to receive this change.
 

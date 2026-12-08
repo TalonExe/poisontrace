@@ -140,6 +140,10 @@ A saved selection of experiment settings used to prepare investigations. It is d
 
 A model-provider API key supplied by an analyst for that analyst's experiments. Other analysts may not inspect, replace, revoke or use it.
 
+## ChatGPT connection
+
+An analyst's authorization for PoisonTrace to use an eligible ChatGPT plan for that analyst's OpenAI experiments. The analyst's PoisonTrace account owns the connection and the resulting experiment history.
+
 ## Curated public library
 
 The operator-selected scenarios available to analysts in the public demonstration. Visitors may use these scenarios for experiments but may not modify them.

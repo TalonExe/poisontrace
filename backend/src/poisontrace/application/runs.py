@@ -38,6 +38,7 @@ class RunApplicationService:
         investigations=None,
         investigation_model_factory=None,
         content_policy: ContentPolicy = ContentPolicy(),
+        chatgpt_model_factory=None,
     ) -> None:
         self.content_policy = content_policy
         self.store = store
@@ -46,6 +47,7 @@ class RunApplicationService:
         self.secrets = secrets
         self.investigations = investigations
         self._investigation_model_factory = investigation_model_factory
+        self._chatgpt_model_factory = chatgpt_model_factory
 
     def investigation_cases(self):
         return self.investigations.list_cases() if self.investigations is not None else []
@@ -165,10 +167,14 @@ class RunApplicationService:
                 raise ValueError("a configured provider model is required")
             if not credential_id or self.secrets is None or self._investigation_model_factory is None:
                 raise ValueError("provider investigations require a credential reference")
-            if self.secrets.reference(credential_id).provider != provider:
+            credential_provider = self.secrets.reference(credential_id).provider
+            if credential_provider == 'chatgpt-plan' and provider == 'openai' and self._chatgpt_model_factory:
+                factory = lambda: self._chatgpt_model_factory(model_name, credential_id)
+            elif credential_provider == provider:
+                factory = lambda: self._investigation_model_factory(provider, model_name, self.secrets.retrieve(credential_id))
+            else:
                 raise ValueError("credential provider does not match investigation provider")
             configuration.update({"credential_id": credential_id, "model": model_name})
-            factory = lambda: self._investigation_model_factory(provider, model_name, self.secrets.retrieve(credential_id))
         return case, configuration, factory
 
 

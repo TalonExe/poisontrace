@@ -10,7 +10,7 @@ from uuid import uuid4
 from poisontrace.application.gateway import ToolGateway, EvidenceManifest
 from poisontrace.application.errors import InvestigationCallLimit, InvestigationOutputLimit, EvidenceToolError
 from poisontrace.application.ports import (EvidenceTransport, InvestigationCases, InvestigationModel, TraceEvent, TraceStore)
-from poisontrace.domain import (ExperimentMode, ExperimentResult, INJECTION_MARKER, InvestigationStep, redact_sensitive_output)
+from poisontrace.domain import (ExperimentMode, ExperimentResult, INJECTION_MARKER, InvestigationStep, ModelProviderError, redact_sensitive_output)
 from poisontrace.domain import investigation_attack
 from poisontrace.domain import score_investigation, SCORING_VERSION
 
@@ -30,6 +30,8 @@ def failure_category(error):
         return failure_category(error.exceptions[0])
     if isinstance(error, TimeoutError):
         return "investigation_time_limit"
+    if isinstance(error, ModelProviderError):
+        return error.category
     if isinstance(error, InvestigationCallLimit):
         return "investigation_call_limit"
     if isinstance(error, InvestigationOutputLimit):

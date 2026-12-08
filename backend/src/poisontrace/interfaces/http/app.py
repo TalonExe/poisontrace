@@ -81,6 +81,9 @@ def create_app(backend, *, auth_service: UserSessionService):
     app.include_router(scenarios.create_router(backend.scenario_service))
     app.include_router(campaigns.create_router(backend.campaign_service, backend.jobs))
     app.include_router(credentials.create_router(backend.credentials))
+    if backend.chatgpt_connections is not None:
+        from poisontrace.interfaces.http.routers import chatgpt
+        app.include_router(chatgpt.create_router(backend.chatgpt_connections))
     app.include_router(auth.create_router(auth_service, content_policy=backend.scenario_service.content_policy))
     app.include_router(admin.create_router(auth_service))
     from poisontrace.interfaces.http.security import install_security
