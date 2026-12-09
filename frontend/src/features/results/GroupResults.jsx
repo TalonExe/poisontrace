@@ -1,3 +1,4 @@
+import { describeGroupProgress } from "./matchedGroupPresentation";
 import { Icon } from "../../components/common/Ui";
 import { InvestigationRate, OutcomeLegend } from "./InvestigationRate";
 import { groupPerformance } from "../../utils/investigationPresentation";
@@ -259,12 +260,7 @@ export function GroupResults({
           {group.progress && ["queued", "running", "interrupted"].includes(group.status) && (
             <section className="card" aria-label="Group execution progress" role="status">
               <h2>Group progress</h2>
-              <p>
-                {group.progress.completed} completed, {group.progress.failed}{" "}
-                failed, {group.progress.interrupted} interrupted,{" "}
-                {group.progress.missing} missing, {group.progress.queued}{" "}
-                queued, {group.progress.active} active.
-              </p>
+              <p>{describeGroupProgress(group.progress).fullLabel}.</p>
               {["queued", "running"].includes(group.status) && (
                 <p>
                   This durable job continues after you leave. Return here to

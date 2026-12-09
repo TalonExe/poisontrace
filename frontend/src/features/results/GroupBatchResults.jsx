@@ -1,11 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-
-function progressLabel(progress) {
-  return Object.entries(progress)
-    .filter(([status, count]) => count || status === "completed")
-    .map(([status, count]) => `${count} ${status}`).join(" · ");
-}
+import { describeGroupProgress, savedGroupResultsPath } from "./matchedGroupPresentation";
 
 export function GroupBatchResults({ runner, batchId }) {
   const [response, setResponse] = useState(null);
@@ -43,11 +38,11 @@ export function GroupBatchResults({ runner, batchId }) {
     <Link to="/results/groups">Back to Groups</Link>
     <h2>Matched group batch</h2>
     {batch ? <>
-      <p role="status">{batch.status} · {progressLabel(batch.progress)}</p>
+      <p role="status">{batch.status} · {describeGroupProgress(batch.progress).label}</p>
       {batch.status === "interrupted" && <p>Saved attempts are available below. Rerun an individual matched group to execute its schedule again.</p>}
       <ul>{batch.groups.map(group => <li key={group.group_id}>
-        <Link to={`/results/groups/${encodeURIComponent(group.group_id)}`}>{group.case.name} comparison</Link>
-        <span> · {progressLabel(group.progress)}</span>
+        <Link to={savedGroupResultsPath(group)}>{group.case.name} comparison</Link>
+        <span> · {describeGroupProgress(group.progress).label}</span>
       </li>)}</ul>
     </> : <p role="status">Loading matched group batch…</p>}
   </section>;

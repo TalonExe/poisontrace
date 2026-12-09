@@ -5,7 +5,8 @@ import {
 } from "../../utils/executionSelection";
 import { GroupLauncher } from "./GroupLauncher";
 import { CaseCategoryPicker, ConditionBadge, conditionDescriptions, ExperimentPanel } from "./ExperimentPanel";
-import { observeInvestigationJobs } from "./investigationJobObserver";
+import { clearsSubmissionIntent, prepareSubmissionIntent, useSubmissionIntent, useSubmissionJob } from "./submissionRecovery";
+import { isOutstandingJob } from "./investigationJobObserver";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { workspaceStorage } from "../../utils/workspaceStorage";
 import { executionModes } from "../../utils/executionMode";
@@ -99,40 +100,29 @@ export function ExperimentDashboard({
   useEffect(() => {
     if (sampleResultId && job?.run_id === sampleResultId) savedRunButton.current?.focus();
   }, [sampleResultId, job?.run_id]);
-  const running = groupMode ? groupRunning : submitting || job?.status === "queued" || job?.status === "active";
+  const running = groupMode ? groupRunning : submitting || isOutstandingJob(job);
   const jobKind = investigation ? "single" : entry === "/dashboard/campaign" ? "campaign" : "metadata";
   const intentStorageKey = investigation ? "investigation-intent" : `${jobKind}-intent`;
-  const [pendingIntent, setPendingIntent] = useState(() => {
-    try { return JSON.parse(storage.getItem(intentStorageKey) || 'null'); }
-    catch { return null; }
-  });
+  const [pendingIntent, retainIntent] = useSubmissionIntent(storage, intentStorageKey);
   const sampleRun = sampleSelected && caseId === sampleCaseId &&
     condition === "clean" && execution.provider === "scripted";
-  const retainIntent = (value) => {
-    setPendingIntent(value);
-    storage.setItem(intentStorageKey, JSON.stringify(value));
-  };
   const openJobResults = (current) => {
     if (current.campaign_id) onResults(`/results/campaigns/${encodeURIComponent(current.campaign_id)}`);
     else if (current.run_id) onResults(`/results/runs/${current.run_id}`);
   };
-  useEffect(() => {
-    if (groupMode) return;
-    return observeInvestigationJobs({
-      runner,
-      kind: jobKind,
-      jobId: pendingIntent?.jobId,
-      onUpdate: ({ job: current, busy }) => {
-        setJob(current);
-        if (pendingIntent?.jobId === current.job_id && !busy) {
-          retainIntent(null);
-          if (!pendingIntent.sample) openJobResults(current);
-          else if (current.status === "completed") setSampleResultId(current.run_id);
-        }
-      },
-      onError: (error) => setLoadError(error.message),
-    });
-  }, [runner, jobKind, groupMode, pendingIntent?.jobId]);
+  useSubmissionJob({
+    runner,
+    kind: jobKind,
+    enabled: !groupMode,
+    pending: pendingIntent,
+    onJob: setJob,
+    onSettled: (current, submission) => {
+      retainIntent(null);
+      if (!submission.sample) openJobResults(current);
+      else if (current.status === "completed") setSampleResultId(current.run_id);
+    },
+    onError: (error) => setLoadError(error.message),
+  });
   const executionMode =
     entry === "/dashboard/campaign"
       ? executionModes.campaign
@@ -241,7 +231,7 @@ export function ExperimentDashboard({
         if (!mounted.current) return;
         retainIntent({ intent, campaign, jobId: accepted.job_id });
         setJob(accepted);
-        if (accepted.status !== "queued" && accepted.status !== "active") {
+        if (!isOutstandingJob(accepted)) {
           retainIntent(null);
           openJobResults(accepted);
         }
@@ -267,15 +257,14 @@ export function ExperimentDashboard({
           model: execution.model,
           credentialId: execution.credentialId,
         };
-        const signature = JSON.stringify(request);
-        if (pendingIntent && pendingIntent.signature !== signature && !pendingIntent.jobId) throw new Error('A submission has an uncertain response. Restore its selections and retry the same intent before starting different work.');
-        const intent = pendingIntent?.signature === signature ? pendingIntent.intent : crypto.randomUUID();
-        const sample = sampleRun || (pendingIntent?.signature === signature && pendingIntent.sample);
-        retainIntent({intent, signature, sample});
-        const accepted = await runner.runInvestigation({...request, intent});
+        const submission = prepareSubmissionIntent(pendingIntent, request,
+          "A submission has an uncertain response. Restore its selections and retry the same intent before starting different work.");
+        const sample = sampleRun || submission.sample;
+        retainIntent({ ...submission, sample });
+        const accepted = await runner.runInvestigation({ ...request, intent: submission.intent });
         reportRun(accepted);
         if (!mounted.current) return;
-        retainIntent({intent, signature, sample, jobId: accepted.job_id});
+        retainIntent({ ...submission, sample, jobId: accepted.job_id });
         setJob(accepted);
         if (accepted.run_id) {
           retainIntent(null);
@@ -291,13 +280,12 @@ export function ExperimentDashboard({
           provider: session?.model,
           model: providerModels[session?.model],
         };
-        const signature = JSON.stringify(request);
-        if (pendingIntent && pendingIntent.signature !== signature && !pendingIntent.jobId) throw new Error("Restore the previous selections to retry the pending submission.");
-        const intent = pendingIntent?.signature === signature ? pendingIntent.intent : crypto.randomUUID();
-        retainIntent({ intent, signature });
-        const accepted = await runner.runExperiment({ ...request, intent });
+        const submission = prepareSubmissionIntent(pendingIntent, request,
+          "Restore the previous selections to retry the pending submission.");
+        retainIntent(submission);
+        const accepted = await runner.runExperiment({ ...request, intent: submission.intent });
         if (!mounted.current) return;
-        retainIntent({ intent, signature, jobId: accepted.job_id });
+        retainIntent({ ...submission, jobId: accepted.job_id });
         setJob(accepted);
         if (accepted.run_id) {
           retainIntent(null);
@@ -308,8 +296,7 @@ export function ExperimentDashboard({
       reportRun?.(null, error.message);
       if (!mounted.current) return;
       if (!investigation) setLoadError(error.message);
-      if ([400, 404, 409, 422].includes(error.status) &&
-          !(error.status === 409 && executionMode === executionModes.campaign)) retainIntent(null);
+      if (clearsSubmissionIntent(error, { keepConflict: executionMode === executionModes.campaign })) retainIntent(null);
     } finally {
       inFlight.current = false;
       if (mounted.current) setSubmitting(false);

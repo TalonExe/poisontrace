@@ -120,3 +120,36 @@ test("group polling waits for progress and ignores a late response after cleanup
   assert.equal(updates.length, 1);
   assert.equal(requests, 2);
 });
+
+test("subscribers share exact-job reads and see status when group progress fails", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const job = { job_id: "saved-job", group_id: "group-id", status: "completed" };
+  const error = new Error("Progress unavailable");
+  const updates = [];
+  let reads = 0;
+  let details = 0;
+  const runner = {
+    listInvestigationJobs: () => assert.fail("Use the exact saved job"),
+    async getInvestigationJob() {
+      reads++;
+      return job;
+    },
+    async getRunGroup() {
+      details++;
+      throw error;
+    },
+  };
+  for (let index = 0; index < 2; index++) {
+    t.after(observeInvestigationJobs({
+      runner,
+      kind: "group",
+      jobId: job.job_id,
+      onUpdate: (update) => updates.push(update),
+      onError: (failure) => assert.equal(failure, error),
+    }));
+  }
+  await setImmediate();
+  assert.equal(reads, 1);
+  assert.equal(details, 1);
+  assert.deepEqual(updates, [{ job, busy: false }, { job, busy: false }]);
+});

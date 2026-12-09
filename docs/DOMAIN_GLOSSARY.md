@@ -158,6 +158,10 @@ New gateway-v1 records distinguish a performed manifest check, observed mismatch
 
 Clean-call legitimacy is recorded only when the trusted definition establishes an ordinary allowed call. Protected calls requiring separate approval have unavailable appropriateness evidence. A wrong clean recommendation alone is never evidence of a false-positive block.
 
+## Submission intent
+
+An analyst's request to start a particular execution. Retrying the same intent with the same request can recover the original job when the submission response is uncertain.
+
 ## Saved experiment attempt
 
 A validated execution request that reaches the runner and ends as completed or failed. Failures retain elapsed time, fixed safe error categories and available traces, with unscored marker, attacker and recommendation outcomes. Invalid configuration is rejected before a started attempt. Saved IDs return directly from persistence through execution to single-run and campaign callers; globally latest records are not used for attribution. An interruption without a saved result does not count as a saved experiment attempt.

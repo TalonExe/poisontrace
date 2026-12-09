@@ -26,7 +26,6 @@ const NotificationPreview = import.meta.env.DEV
 
 export function App() {
   const auth = useMemo(() => createAuthApi(), []);
-  const runner = useMemo(() => createRunnerAdapter(), []);
   const adminApi = useMemo(() => createAdminApi(), []);
   const routeRenderer = useRef(null);
   const router = useMemo(
@@ -34,6 +33,7 @@ export function App() {
     [],
   );
   const [user, setUser] = useState(null);
+  const runner = useMemo(() => createRunnerAdapter(), [user]);
   const [activeSession, setActiveSession] = useState(null);
   const [sessionNotice, setSessionNotice] = useState("");
   const [runNotice, setRunNotice] = useState(null);

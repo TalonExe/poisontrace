@@ -9,6 +9,8 @@ export function createRunApi(http) {
         return data;
       }),
     listInvestigationJobs: () => http.request('/investigation-jobs', {fallback: 'Investigation jobs unavailable'}),
+    getInvestigationJob: (id) =>
+      http.request(`/investigation-jobs/${encodeURIComponent(id)}`, { fallback: "Investigation job unavailable" }),
     listRunGroups: () =>
       http.request("/run-groups", { fallback: "Run groups unavailable" }),
     getGroupBatch: (id) =>
