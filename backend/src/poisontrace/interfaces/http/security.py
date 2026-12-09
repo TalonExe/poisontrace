@@ -45,4 +45,6 @@ def install_security(app, config):
             response = await call_next(request)
         if path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
+        if path.rstrip("/") == "/api/chatgpt/callback":
+            response.headers["Referrer-Policy"] = "no-referrer"
         return response

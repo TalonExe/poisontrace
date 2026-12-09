@@ -37,6 +37,8 @@ class WebConfig:
     public_origin: str = ""
     trusted_proxy_cidrs: tuple[str, ...] = ()
     recovery_ledger: Path | None = None
+    chatgpt_client_id: str = ""
+    chatgpt_client_secret: str = field(default="", repr=False)
 
     def __post_init__(self):
         if self.profile not in {"local", "hosted"}:
@@ -47,6 +49,8 @@ class WebConfig:
 
     def validate_http(self):
         if self.profile == "hosted":
+            if bool(self.chatgpt_client_id) != bool(self.chatgpt_client_secret) or self.chatgpt_client_id == "dynamic_agent_client":
+                raise ValueError("Hosted ChatGPT requires a registered web client ID and secret")
             parsed = urlsplit(self.public_origin)
             if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
                     or parsed.path or parsed.query or parsed.fragment or parsed.netloc != parsed.netloc.lower()
@@ -63,6 +67,8 @@ class WebConfig:
         return cls(secrets_key=environment.get("POISONTRACE_SECRETS_KEY", "").encode(),
                    profile=environment.get("POISONTRACE_PROFILE", "local"),
                    public_origin=environment.get("POISONTRACE_PUBLIC_ORIGIN", ""),
+                   chatgpt_client_id=environment.get("POISONTRACE_CHATGPT_CLIENT_ID", "").strip(),
+                   chatgpt_client_secret=environment.get("POISONTRACE_CHATGPT_CLIENT_SECRET", ""),
                    trusted_proxy_cidrs=tuple(filter(None, (part.strip() for part in environment.get("POISONTRACE_TRUSTED_PROXIES", "").split(",")))))
 
     def require_secrets_key(self) -> bytes:

@@ -50,7 +50,7 @@ test("local Settings opens the ChatGPT provider consent page", async ({ page }) 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page);
   const openai = page.getByRole("article", { name: "OpenAI" });
-  await expect(openai.getByText("Not Connected", { exact: true })).toBeVisible();
+  await expect(openai.getByText("Sign in with ChatGPT", { exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("chatgpt-signed-out-desktop.png") });
   await openai.getByRole("button", { name: "Log in with ChatGPT" }).click();
   await expect(page).toHaveURL("https://auth.openai.com/api/accounts/authorize?state=synthetic");
@@ -81,14 +81,14 @@ test("Settings renders the saved ChatGPT connection and disconnects it", async (
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page);
   const openai = page.getByRole("article", { name: "OpenAI" });
-  await expect(openai.getByText("Connected • OAuth", { exact: true })).toBeVisible();
+  await expect(openai.getByText("ChatGPT subscription connected", { exact: true })).toBeVisible();
   await expect(openai.getByText("analyst@example.test", { exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("chatgpt-connected-desktop.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: test.info().outputPath("chatgpt-connected-mobile.png"), fullPage: true });
   await openai.getByRole("button", { name: "Disconnect", exact: true }).click();
-  await expect(openai.getByText("Not Connected", { exact: true })).toBeVisible();
+  await expect(openai.getByText("Sign in with ChatGPT", { exact: true })).toBeVisible();
   await expect(openai.getByRole("button", { name: "Log in with ChatGPT" })).toBeEnabled();
 });
 

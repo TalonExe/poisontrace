@@ -87,7 +87,14 @@ def build_backend(
     scenario_service = ScenarioService(scenarios, content_policy)
     from poisontrace.adapters.secrets.storage import EncryptedSqliteSecrets
     from poisontrace.adapters.secrets.chatgpt import ChatGPTConnections
-    chatgpt_connections = ChatGPTConnections(secrets) if config.profile == 'local' and isinstance(secrets, EncryptedSqliteSecrets) else None
+    chatgpt_connections = None
+    if isinstance(secrets, EncryptedSqliteSecrets):
+        if config.profile == 'local':
+            chatgpt_connections = ChatGPTConnections(secrets)
+        elif config.chatgpt_client_id and config.chatgpt_client_secret:
+            chatgpt_connections = ChatGPTConnections(
+                secrets, client_id=config.chatgpt_client_id, client_secret=config.chatgpt_client_secret,
+            )
     credentials = CredentialApplicationService(secrets)
     from poisontrace.adapters.mcp.cases import BundledCases, approved_evidence_manifest
     from poisontrace.adapters.mcp.transport import LocalSocTransport

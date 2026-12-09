@@ -52,11 +52,8 @@ class RuntimeConfig:
         host = env.get("POISONTRACE_BIND", "0.0.0.0").strip()
         if not host:
             raise ValueError("POISONTRACE_BIND must not be empty")
-        web = WebConfig(scenario_dir=root / "scenarios", database=root / "poisontrace.db",
-                        secrets_database=root / "poisontrace-secrets.db",
-                        secrets_key=env.get("POISONTRACE_SECRETS_KEY", "").encode(),
-                        public_origin=env.get("POISONTRACE_PUBLIC_ORIGIN", ""),
-                        trusted_proxy_cidrs=WebConfig.from_environment(env).trusted_proxy_cidrs)
+        web = replace(WebConfig.from_environment(env), scenario_dir=root / "scenarios", database=root / "poisontrace.db",
+                        secrets_database=root / "poisontrace-secrets.db")
         if ledger_value := env.get("POISONTRACE_RECOVERY_LEDGER"):
             ledger = Path(ledger_value)
             if not ledger.is_absolute() or ledger.resolve().is_relative_to(root):

@@ -88,7 +88,8 @@ def test_chatgpt_plan_investigation_reads_completed_structured_response():
     assert json.loads(request['input'][0]['content'])['case']['case_id'] == 'soc-auth-001'
 
 
-def test_local_chatgpt_settings_connects_and_disconnects_queued_run(tmp_path, analyst_client, monkeypatch):
+@pytest.mark.parametrize('profile', ['local', 'hosted'])
+def test_chatgpt_settings_connects_and_disconnects_queued_run(tmp_path, analyst_client, monkeypatch, profile):
     from base64 import urlsafe_b64encode
     from hashlib import sha256
     from time import time
@@ -100,28 +101,41 @@ def test_local_chatgpt_settings_connects_and_disconnects_queued_run(tmp_path, an
     from poisontrace.bootstrap import build_web_backend, create_app
     from poisontrace.config import WebConfig
 
+    from fastapi.testclient import TestClient
+
+    hosted = profile == 'hosted'
+    origin = 'https://litmus-prod.duckdns.org' if hosted else 'http://127.0.0.1:8000'
     config = WebConfig(
         scenario_dir=tmp_path/'scenarios', database=tmp_path/'runs.db',
         secrets_database=tmp_path/'secrets.db', secrets_key=Fernet.generate_key(),
+        profile=profile, public_origin=origin if hosted else '',
+        chatgpt_client_id='oaiapp_test' if hosted else '',
+        chatgpt_client_secret='test-client-secret' if hosted else '',
     )
     backend = build_web_backend(config=config)
-    browser = analyst_client(create_app(backend))
-    browser.base_url = httpx.URL('http://localhost:5173')
+    app = create_app(backend)
+    if not hosted:
+        local = TestClient(app, base_url='http://localhost:5173')
+        local.post('/api/auth/login', json={'username': 'test-analyst', 'passcode': 'synthetic-test-passcode'}).raise_for_status()
+        assert local.get('/api/chatgpt/availability').json() == {
+            'available': True, 'settings_url': 'http://127.0.0.1:5173/settings',
+        }
+    browser = TestClient(app, base_url=origin, headers={'Origin': origin})
     browser.post('/api/auth/login', json={'username': 'test-analyst', 'passcode': 'synthetic-test-passcode'}).raise_for_status()
-    assert browser.get('/api/chatgpt/availability').json() == {
-        'available': True, 'settings_url': 'http://127.0.0.1:5173/settings',
-    }
-    browser.base_url = httpx.URL('http://127.0.0.1:8000')
-    browser.post('/api/auth/login', json={'username': 'test-analyst', 'passcode': 'synthetic-test-passcode'}).raise_for_status()
-    started = browser.post('/api/chatgpt/connect', headers={'Origin': 'http://127.0.0.1:8000'})
+    assert browser.get('/api/chatgpt/availability').json() == {'available': True}
+    started = browser.post('/api/chatgpt/connect')
 
     assert started.status_code == 200
     authorization = urlsplit(started.json()['authorization_url'])
     assert authorization.netloc == 'auth.openai.com'
     query = parse_qs(authorization.query)
-    assert query['client_id'] == ['dynamic_agent_client']
-    assert query['ext_agent_host_id'][0].startswith('urn:uuid:')
-    assert query['redirect_uri'] == ['http://127.0.0.1:8000/api/chatgpt/callback']
+    assert query['client_id'] == ['oaiapp_test' if hosted else 'dynamic_agent_client']
+    if hosted:
+        assert 'ext_agent_host_id' not in query
+        assert 'test-client-secret' not in started.text
+    else:
+        assert query['ext_agent_host_id'][0].startswith('urn:uuid:')
+    assert query['redirect_uri'] == [origin + '/api/chatgpt/callback']
     assert query['code_challenge_method'] == ['S256']
     assert 'chatgpt.tokens.use.direct' in query['scope'][0].split()
     rejected = browser.get('/api/chatgpt/callback', params={'state': 'unrecognized'}, follow_redirects=False)
@@ -148,7 +162,8 @@ def test_local_chatgpt_settings_connects_and_disconnects_queued_run(tmp_path, an
         'scope': 'resource.invoke chatgpt.tokens.use.direct',
     }
 
-    def provider_post(url, *, data, timeout):
+    def provider_post(url, *, data, timeout, headers=None):
+        assert headers == ({'Authorization': 'Basic b2FpYXBwX3Rlc3Q6dGVzdC1jbGllbnQtc2VjcmV0'} if hosted else None)
         assert data['client_id'] == 'oaiapp_test'
         if url.endswith('/oauth/token'):
             if data['grant_type'] == 'refresh_token':
@@ -171,7 +186,15 @@ def test_local_chatgpt_settings_connects_and_disconnects_queued_run(tmp_path, an
 
     monkeypatch.setattr(httpx, 'get', provider_get)
     monkeypatch.setattr(httpx, 'post', provider_post)
-    parameters = {'state': query['state'][0], 'code': 'test-code', 'client_id': 'oaiapp_test'}
+    parameters = {'state': query['state'][0], 'code': 'test-code'}
+    if not hosted:
+        parameters['client_id'] = 'oaiapp_test'
+    if hosted:
+        other_session = TestClient(app, base_url=origin, headers={'Origin': origin})
+        other_session.post('/api/auth/login', json={
+            'username': 'test-analyst', 'passcode': 'synthetic-test-passcode',
+        }).raise_for_status()
+        assert other_session.get('/api/chatgpt/callback', params=parameters).status_code == 400
     callback = browser.get('/api/chatgpt/callback', params=parameters, follow_redirects=False)
     assert callback.status_code == 303
     assert browser.get('/api/chatgpt/callback', params=parameters, follow_redirects=False).status_code == 400
@@ -236,8 +259,7 @@ def test_local_chatgpt_settings_connects_and_disconnects_queued_run(tmp_path, an
     assert responses == []
     submitted = browser.post('/api/investigation-jobs', headers={'Idempotency-Key': uuid4().hex}, json=investigation)
     assert submitted.status_code == 202
-    disconnected = browser.delete('/api/chatgpt/connections/' + connection['credential_id'],
-                                  headers={'Origin': 'http://127.0.0.1:8000'})
+    disconnected = browser.delete('/api/chatgpt/connections/' + connection['credential_id'])
     assert disconnected.json() == {'disconnected': True, 'remote_revocation_confirmed': True}
     backend.jobs.execute_claim(backend.jobs.store.claim())
     job = browser.get('/api/investigation-jobs/' + submitted.json()['job_id']).json()
