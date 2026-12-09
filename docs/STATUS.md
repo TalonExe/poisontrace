@@ -1,8 +1,10 @@
 # Litmus status
 
-Current documentation snapshot (2026-12-08). Accepted ADR decisions remain authoritative. Their dated implementation-pending statements record adoption context. Current source and this status establish what is implemented. Replace superseded status instead of appending session narratives.
+Current documentation snapshot (2026-12-10). Accepted ADR decisions remain authoritative. Their dated implementation-pending statements record adoption context. Current source and this status establish what is implemented. Replace superseded status instead of appending session narratives.
 
 ## Implementation and working tree
+
+Experiment and the Execution Monitor share job observation within the signed-in analyst workspace. Explicit retries keep the original submission intent, and acknowledged jobs reconnect by saved job ID. The Execution Monitor and Results share matched group progress and destinations. Dashboard buckets and Results drill-down share calendar selection rules. Complete Windows verification passed with 427 backend tests, 59 frontend unit tests, 104 mocked browser tests, and the connected and both production-profile browser suites. [Complete report](../.scratch/verify-20261210-000315-07f4f2b0/summary.json)
 
 Hosted Settings supports analyst-owned ChatGPT plan connections when an operator configures a registered confidential OpenAI web client. The HTTPS callback derives from the configured public origin. Offline HTTP coverage exercises local and hosted consent, token refresh, callback replay, session binding, and disconnect. All 427 backend tests and the connected and both production-profile browser suites passed. The mocked browser suite passed on rerun after two Settings assertions were updated to match the existing UI. The next step is to register the production callback and verify live consent and inference with an eligible account. [Container setup](../CONTAINER.md#analyst-provider-credentials)
 

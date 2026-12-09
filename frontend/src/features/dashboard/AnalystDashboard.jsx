@@ -1,6 +1,7 @@
-import React, { lazy, Suspense, useEffect, useState } from "react";
+import { useActivityRange } from "./useActivityRange";
+import React, { lazy, Suspense, useState } from "react";
 import { Sidebar } from "../../components/layout/Sidebar";
-import { activityLink, activityPeriod, activityRange, localDate, providerLabel } from "./activityPeriods";
+import { activityLink, activityPeriod, activityRange, buildActivityBuckets, providerLabel } from "./activityPeriods";
 import "./analystDashboard.css";
 
 const SavedAttemptsPlot = lazy(() => import("./SavedAttemptsPlot"));
@@ -99,44 +100,11 @@ export function AnalystDashboard({ runner, onNavigate, ...navigation }) {
   const [mode, setMode] = useState("week");
   const [offset, setOffset] = useState(0);
   const [retry, setRetry] = useState(0);
-  const [response, setResponse] = useState(null);
   const { start, end } = activityPeriod(new Date(), mode, offset);
-  const from = +start / 1000;
-  const until = +end / 1000;
-  const key = `${from}:${until}:${retry}`;
-  useEffect(() => {
-    let active = true;
-    runner.getActivity(from, until).then(
-      data => { if (active) setResponse({ key, data }); },
-      error => { if (active) setResponse({ key, error: error.message }); },
-    );
-    return () => { active = false; };
-  }, [runner, key, from, until]);
-  const current = response?.key === key ? response : null;
+  const current = useActivityRange(runner, +start / 1000, +end / 1000, retry);
   const data = current?.data;
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const buckets = [];
-  const providers = new Map();
-  if (data) {
-    const format = new Intl.DateTimeFormat(undefined, mode === "week" ? { weekday: "short" } : { month: "short", day: "numeric" });
-    for (let date = start; date < end; date = localDate(date, mode === "week" ? 1 : 7)) {
-      buckets.push({
-        start: date, end: new Date(Math.min(+end, +localDate(date, mode === "week" ? 1 : 7))),
-        label: format.format(date), completed: 0, failed: 0, groups: 0, reruns: 0,
-      });
-    }
-    for (const attempt of data.attempts) {
-      const bucket = buckets.find(item => attempt.at * 1000 < +item.end);
-      bucket[attempt.status]++;
-      providers.set(attempt.provider, (providers.get(attempt.provider) ?? 0) + 1);
-    }
-    for (const metric of ["groups", "reruns"]) {
-      for (const record of data[metric]) {
-        buckets.find(item => record.at * 1000 < +item.end)[metric]++;
-      }
-    }
-  }
-  const failed = data?.attempts.filter(attempt => attempt.status === "failed").length ?? 0;
+  const { buckets, providers, failed, attemptCount } = buildActivityBuckets(data, start, end, mode);
   return (
     <main className="app-shell analyst-dashboard">
       <Sidebar active="activity" {...navigation} />
@@ -162,7 +130,7 @@ export function AnalystDashboard({ runner, onNavigate, ...navigation }) {
       {data && <>
         <section className="activity-totals" aria-label="Period totals">
           {[
-            ["Saved attempts", data.attempts.length, `${data.attempts.length - failed} completed · ${failed} failed`],
+            ["Saved attempts", attemptCount, `${attemptCount - failed} completed · ${failed} failed`],
             ["Groups created", data.groups.length, "New matched plans"],
             ["Group reruns", data.reruns.length, "Submitted against saved plans"],
             ["Interrupted jobs", data.interrupted, "Provider outcome may be unknown"],
@@ -171,7 +139,7 @@ export function AnalystDashboard({ runner, onNavigate, ...navigation }) {
           ))}
         </section>
         <section className="activity-charts" aria-label="Period charts">
-          <SavedAttemptsChart buckets={buckets} completed={data.attempts.length - failed} failed={failed} onNavigate={onNavigate} />
+          <SavedAttemptsChart buckets={buckets} completed={attemptCount - failed} failed={failed} onNavigate={onNavigate} />
           <article className="card activity-chart">
             <h2>Attempts by provider</h2><p>Saved attempts, including failures</p>
             {providers.size === 0 && <p>No saved attempts in this period.</p>}

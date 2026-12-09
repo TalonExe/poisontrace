@@ -1,6 +1,8 @@
+import { describeGroupProgress, savedGroupResultsPath } from "../results/matchedGroupPresentation";
 import { ExecutionSelection } from "./ExecutionSelection";
 import { CaseCategoryPicker, ConditionBadge, conditionDescriptions, ExperimentPanel } from "./ExperimentPanel";
 import { Icon } from "../../components/common/Ui";
+import { clearsSubmissionIntent, useSubmissionIntent } from "./submissionRecovery";
 import { observeInvestigationJobs } from "./investigationJobObserver";
 import {
   executionModels as models,
@@ -32,17 +34,10 @@ export function GroupLauncher({
   const mounted = useRef(true);
   const inFlight = useRef(false);
   const readOnly = useContentReadOnly();
-  const [pending, setPending] = useState(() => {
-    try { return JSON.parse(storage.getItem('group-intent') || 'null'); }
-    catch { return null; }
-  });
+  const [pending, retain] = useSubmissionIntent(storage, "group-intent");
   const [submission, setSubmission] = useState(null);
   const [job, setJob] = useState(null);
   const [progress, setProgress] = useState(null);
-  const retain = (value) => {
-    storage.setItem('group-intent', JSON.stringify(value));
-    setPending(value);
-  };
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -152,12 +147,12 @@ export function GroupLauncher({
       if (!mounted.current) return;
       retain(null);
       setJob(accepted);
-      onResults(groupResultsPath(accepted));
+      onResults(savedGroupResultsPath(accepted));
     } catch (e) {
       reportRun(null, e.message);
       if (!mounted.current) return;
       setError(e.message);
-      if ([400, 404, 409, 422].includes(e.status)) retain(null);
+      if (clearsSubmissionIntent(e)) retain(null);
     } finally {
       inFlight.current = false;
       if (mounted.current) {
@@ -223,14 +218,15 @@ export function GroupLauncher({
     setFixtureKey("");
     setSchedule(next?.attacks?.length ? conditions : ["clean"]);
   };
+  const counts = describeGroupProgress(progress).counts;
   const showJob = job && ["queued", "active", "interrupted"].includes(job.status);
   return (
     <form className="group-launcher" onSubmit={launch}>
       {((pending && submission !== "launch") || showJob) && <article className="card group-job-status" aria-label="Matched group job" role="status">
         {showJob && <>
           <p><strong>{job.batch_id ? "Matched group batch" : "Matched group"} {job.status}.</strong> <span className="group-job-id">Job {job.job_id}</span></p>
-          {progress && <p><strong>{progress.completed} completed</strong>, {progress.failed} failed, {progress.interrupted} interrupted, {progress.missing} missing, {progress.queued} queued, {progress.active} active.</p>}
-          <button className="small-button" type="button" onClick={() => onResults(groupResultsPath(job))}>Open group progress and Results</button>
+          {progress && <p><strong>{counts.completed} completed</strong>, {counts.failed} failed, {counts.interrupted} interrupted, {counts.missing} missing, {counts.queued} queued, {counts.active} active.</p>}
+          <button className="small-button" type="button" onClick={() => onResults(savedGroupResultsPath(job))}>Open group progress and Results</button>
           {job.status === 'interrupted' && <p>The provider outcome is uncertain. No attempt will replay automatically. An explicit rerun adds new attempts and may incur new provider charges.</p>}
         </>}
         {pending && submission !== "launch" && <>
@@ -462,10 +458,4 @@ export function GroupLauncher({
       </aside>
     </form>
   );
-}
-
-function groupResultsPath(job) {
-  return job.batch_id
-    ? `/results/groups/batch-jobs/${encodeURIComponent(job.batch_id)}`
-    : `/results/groups/${encodeURIComponent(job.group_id)}`;
 }

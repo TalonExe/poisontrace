@@ -1,3 +1,4 @@
+import { useActivityRange } from "../dashboard/useActivityRange";
 import "./results.css";
 import { GroupResults } from "./GroupResults";
 import { InvestigationMeasurements } from "./InvestigationMeasurements";
@@ -11,7 +12,7 @@ import { RunInspection } from "./RunInspection";
 import { BatchPreviewHistory, BatchPreviewResults } from "./BatchPreviewResults";
 import { GroupBatchResults } from "./GroupBatchResults";
 import { useBatchPreview } from "../dashboard/batchPreview";
-import { activityRange, providerLabel, readActivityFilter } from "../dashboard/activityPeriods";
+import { activityRange, providerLabel, readActivityFilter, selectActivity } from "../dashboard/activityPeriods";
 
 const runPageSize = 10;
 
@@ -55,23 +56,10 @@ export function ResultsPage({
   const [historyPage, setHistoryPage] = useState(null);
   const [traceOrigin, setTraceOrigin] = useState(null);
   const [attemptFilter, setAttemptFilter] = useState(null);
-  const [activityResponse, setActivityResponse] = useState(null);
   const filter = readActivityFilter(search, view);
-  const filterStart = filter?.start;
-  const filterEnd = filter?.end;
-  const activity = activityResponse?.search === search && activityResponse?.attempt === attempt
-    ? activityResponse.data : null;
-  const activityError = activityResponse?.search === search && activityResponse?.attempt === attempt
-    ? activityResponse.error : "";
-  useEffect(() => {
-    if (filterStart == null) return;
-    let active = true;
-    runner.getActivity(filterStart, filterEnd).then(
-      data => { if (active) setActivityResponse({ search, attempt, data }); },
-      error => { if (active) setActivityResponse({ search, attempt, error: error.message }); },
-    );
-    return () => { active = false; };
-  }, [runner, filterStart, filterEnd, search, attempt]);
+  const activityResponse = useActivityRange(runner, filter?.start, filter?.end, search + ":" + attempt);
+  const activity = activityResponse?.data;
+  const activityError = activityResponse?.error;
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -127,17 +115,7 @@ export function ResultsPage({
     };
   }, [runner, runId, detailAttempt]);
   const openRun = (id) => onNavigate(`/results/runs/${id}`);
-  const matchingRuns = filter && view === "runs"
-    ? new Set(activity?.attempts.filter(record => (
-        filter.metric === "provider" ? record.provider === filter.value : !filter.value || record.status === filter.value
-      )).map(record => record.run_id))
-    : null;
-  const matchingGroups = new Map();
-  if (filter && view === "groups" && activity) {
-    for (const record of activity[filter.metric]) {
-      matchingGroups.set(record.group_id, (matchingGroups.get(record.group_id) ?? 0) + 1);
-    }
-  }
+  const { runIds: matchingRuns, groupCounts: matchingGroups, count: activityCount } = selectActivity(activity, filter);
   const filterLabel = filter && {
     attempts: filter.value === "failed" ? "Failed attempts" : filter.value === "completed" ? "Completed attempts" : "Saved attempts",
     provider: `Attempts by ${providerLabel(filter.value)}`,
@@ -178,7 +156,7 @@ export function ResultsPage({
         <span className="stitch-arrival-label"><Icon name="dashboard" /> Arrived from Dashboard</span>
         <strong>{filterLabel}</strong>
         <p>{activityRange(new Date(filter.start * 1000), new Date(filter.end * 1000))}</p>
-        {activity && <p>{view === "runs" ? matchingRuns.size : activity[filter.metric].length} matching records</p>}
+        {activity && <p>{activityCount} matching records</p>}
         {!activity && !activityError && <p role="status">Loading dashboard selection…</p>}
         {activityError && <p role="alert">{activityError} <button className="text-button" onClick={() => setAttempt(value => value + 1)}>Retry selection</button></p>}
         <button className="text-button" onClick={() => onNavigate(`/results/${view}`)}>Clear dashboard filter</button>
