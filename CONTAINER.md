@@ -146,6 +146,19 @@ The browser check uses an isolated synthetic supervisor, built assets and the pr
 
 On the local profile, open the app at the published `http://127.0.0.1` address and choose **Settings → Log in with ChatGPT**. Sign in to an eligible ChatGPT account and grant plan usage. Select the ChatGPT connection in **Experiment** to run with GPT-6.1 Terra. The selected account needs model access and available plan usage. Disconnect removes the local connection and requests revocation from OpenAI. Saved results remain available. This flow is available through a browser on the computer running PoisonTrace.
 
+For hosted ChatGPT plan connections, register a confidential web OAuth client with OpenAI and confirm it can request `resource.invoke` and `chatgpt.tokens.use.direct`. Register the exact callback formed by appending `/api/chatgpt/callback` to `POISONTRACE_PUBLIC_ORIGIN`. For the production Litmus deployment, use `https://litmus-prod.duckdns.org/api/chatgpt/callback`. See [OpenAI's website OAuth guide](https://developers.openai.com/siwc/website) and [client registration](https://developers.openai.com/siwc/request-client-id).
+
+Set these values in the protected host `runtime.env` and install the updated root Compose file alongside the new release image.
+
+```dotenv
+POISONTRACE_PUBLIC_ORIGIN=https://litmus-prod.duckdns.org
+POISONTRACE_CHATGPT_CLIENT_ID=<registered-web-client-id>
+POISONTRACE_CHATGPT_CLIENT_SECRET=<registered-web-client-secret>
+```
+
+Both client settings are required to enable the hosted option. After deployment, sign in to Litmus as an analyst and open **Settings → Log in with ChatGPT**. The proxy must forward the callback to Litmus and omit its query string from access logs because it carries the authorization code and state. The app needs outbound access to `auth.openai.com` for OAuth and `api.openai.com` for inference. Keep these settings empty during offline acceptance. Verify live authorization and an eligible plan request before relying on the integration.
+
+
 HTTP establishes a trusted `Principal(account_id, role)` from the authenticated
 backend session. The browser cannot choose credential ownership. The encrypted
 SQLite store adds nullable `credentials.owner_id` and an owner index at startup.
