@@ -36,7 +36,7 @@ body {
 #root :is(
   small, .label, .date, .eyebrow, .workspace-location, .workspace-navigation a,
   .workspace-navigation button, .workspace-navigation summary, .sign-out-button,
-  .run-button, .text-button, .small-button, .field > span, .login-form label,
+  .run-button, .text-button, .small-button, .field > :is(span, [data-slot$="-label"]), .login-form label,
   .admin-detail-panel label, .advanced-kicker, .advanced-kicker h3, .advanced-mode,
   .advanced-filters button, .advanced-button, .advanced-yaml-header, .advanced-status,
   .advanced-version-note, .advanced-json-status, .advanced-repair-note, .advanced-decision legend,

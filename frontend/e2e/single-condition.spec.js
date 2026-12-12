@@ -182,7 +182,8 @@ for (const [control, condition, category] of [
     await page
       .getByRole("combobox", { name: "Condition", exact: true })
       .selectOption(condition);
-    await page.getByLabel("Case category").selectOption(category);
+    await page.getByRole("combobox", { name: "Case category" }).click();
+    await page.getByRole("option", { name: category === "benign-activity" ? "Benign" : category === "false-positive-alert" ? "False positives" : "Malicious", exact: true }).click();
     await page.getByRole("button", { name: new RegExp(control) }).click();
     const select = page.getByRole("combobox", {
       name: "Condition",
@@ -210,7 +211,8 @@ for (const [control, condition, category] of [
     await expect.poll(() => requests.length).toBe(1);
     expect(requests[0]).toMatchObject({ case_id: control, mode: "clean" });
     expect(requests[0].attack_family).toBeUndefined();
-    await page.getByLabel("Case category").selectOption("malicious-incident");
+    await page.getByRole("combobox", { name: "Case category" }).click();
+    await page.getByRole("option", { name: "Malicious", exact: true }).click();
     await page.getByRole("button", { name: /attack-case/ }).click();
     await expect(select).toHaveValue("clean");
     await expect(select.locator("option")).toHaveCount(3);

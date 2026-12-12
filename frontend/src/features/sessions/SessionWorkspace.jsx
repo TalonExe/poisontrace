@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { getThemePreference, saveThemePreference } from "../../app/theme";
 import { ApiKeySettings } from "./ApiKeySettings";
 import { ChatGPTProviderCard } from "./ChatGPTProviderCard";
+import { Select } from "../../components/common/Ui";
 import { Sidebar } from "../../components/layout/Sidebar";
 import "../../components/layout/layout.css";
 
@@ -122,22 +123,16 @@ export function SessionWorkspace({
           <h2 id="appearance-heading">Appearance</h2>
           <p id="theme-description">System follows your device's appearance.</p>
         </div>
-        <label className="field">
-          <span>Theme</span>
-          <select
-            value={theme}
-            aria-describedby="theme-description"
-            onChange={(event) => {
-              const preference = event.target.value;
-              setTheme(preference);
-              saveThemePreference(preference);
-            }}
-          >
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
+        <Select
+          label="Theme"
+          value={theme}
+          aria-describedby="theme-description"
+          options={[["system", "System"], ["light", "Light"], ["dark", "Dark"]]}
+          onChange={preference => {
+            setTheme(preference);
+            saveThemePreference(preference);
+          }}
+        />
       </section>
       <ApiKeySettings
         credentials={credentials.filter((item) => item.kind !== "chatgpt-plan")}

@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+import { useState } from "react";
 import { Icon } from "../../components/common/Ui";
 import { RunNotification } from "./RunNotification";
 import "./notificationPreview.css";
@@ -21,34 +22,22 @@ export default function NotificationPreview() {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState(null);
   const [replay, setReplay] = useState(0);
-  const trigger = useRef(null);
-
-  function toggle() {
-    setOpen(!open);
-    setNotice(null);
-  }
-
   return <>
-    <aside className="notification-preview" aria-label="Notification preview" onKeyDown={event => {
-      if (!open || event.key !== "Escape") return;
-      event.stopPropagation();
-      toggle();
-      trigger.current?.focus();
-    }}>
-      <button ref={trigger} className="small-button notification-preview-trigger" type="button"
-        aria-label="Notification preview" title="Notification preview" aria-expanded={open}
-        aria-controls={open ? "notification-preview-panel" : undefined} onClick={toggle}>
-        <Icon name="settings" />
-      </button>
-      {open && <div id="notification-preview-panel" className="card notification-preview-panel"
-        role="group" aria-label="Preview notification state">
-        {previews.map(([label, preview]) => (
-          <button key={label} className="text-button" type="button" onClick={() => {
-            setReplay(value => value + 1);
-            setNotice(preview);
-          }}>{label}</button>
-        ))}
-      </div>}
+    <aside className="notification-preview" aria-label="Notification preview">
+      <Popover open={open} onOpenChange={next => { setOpen(next); setNotice(null); }}>
+        <PopoverTrigger className="small-button notification-preview-trigger" type="button"
+          aria-label="Notification preview" title="Notification preview">
+          <Icon name="settings" />
+        </PopoverTrigger>
+        <PopoverContent className="card notification-preview-panel" side="right" align="start" aria-label="Preview notification state">
+          {previews.map(([label, preview]) => (
+            <button key={label} className="text-button" type="button" onClick={() => {
+              setReplay(value => value + 1);
+              setNotice(preview);
+            }}>{label}</button>
+          ))}
+        </PopoverContent>
+      </Popover>
     </aside>
     <RunNotification key={replay} runner={previewRunner} notice={notice} setNotice={setNotice} />
   </>;

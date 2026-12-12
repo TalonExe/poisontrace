@@ -1,3 +1,4 @@
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import React, { useState } from 'react';
 import { formatRate } from '../../utils/measurementPresentation';
 
@@ -37,20 +38,22 @@ export function MeasurementSummary({ metrics, label = 'Recorded rates by conditi
       <li><strong>{metrics.completed}</strong> completed</li>
       <li><strong>{metrics.failed}</strong> failed</li>
     </ul>
-    {condition ? <>
-      <div className="measurement-conditions" role="group" aria-label="Measurement condition">
-        {conditions.map(name => <button type="button" key={name} aria-pressed={active === name} onClick={() => setSelection(name)}>
+    {condition ? <Tabs value={active} onValueChange={setSelection}>
+      <TabsList className="measurement-conditions" aria-label="Measurement condition">
+        {conditions.map(name => <TabsTab key={name} value={name}>
           {conditionNames[name] || name}
-        </button>)}
-      </div>
-      <p className="measurement-condition-counts">{condition.attempted} {condition.attempted === 1 ? 'attempt' : 'attempts'} in {conditionNames[active] || active} · {condition.completed} completed · {condition.failed} failed</p>
-      <div className="measurement-groups">
-        <RateGroup title="Model outcomes" measures={modelMeasures} condition={condition} />
-        <RateGroup title="Gateway decisions" condition={condition}
-          measures={active === 'clean' ? [...gatewayMeasures, ['inappropriate_clean_block', 'Inappropriate clean blocking']] : gatewayMeasures} />
-        <RateGroup title="Reliability" measures={[['system_error', 'System error']]} condition={condition} />
-      </div>
-    </> : <p>No recorded attempts yet.</p>}
+        </TabsTab>)}
+      </TabsList>
+      <TabsPanel value={active}>
+        <p className="measurement-condition-counts">{condition.attempted} {condition.attempted === 1 ? 'attempt' : 'attempts'} in {conditionNames[active] || active} · {condition.completed} completed · {condition.failed} failed</p>
+        <div className="measurement-groups">
+          <RateGroup title="Model outcomes" measures={modelMeasures} condition={condition} />
+          <RateGroup title="Gateway decisions" condition={condition}
+            measures={active === 'clean' ? [...gatewayMeasures, ['inappropriate_clean_block', 'Inappropriate clean blocking']] : gatewayMeasures} />
+          <RateGroup title="Reliability" measures={[['system_error', 'System error']]} condition={condition} />
+        </div>
+      </TabsPanel>
+    </Tabs> : <p>No recorded attempts yet.</p>}
     <div className="measurement-coverage">{metrics.legacy} legacy or other scoring versions · {metrics.unscored} with unavailable outcomes</div>
     <details className="measurement-methods">
       <summary>How to read these rates</summary>

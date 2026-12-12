@@ -40,12 +40,14 @@ test('single job reconnects after refresh and opens its attributable result', as
   } finally {
     releaseSubmission();
   }
-  await expect(page.getByRole('status', {name: 'Investigation job'})).toContainText('Investigation queued');
+  await expect(page.getByRole('status', {name: 'Investigation job'})).toHaveCount(0);
   const notification = page.getByRole('region', {name: 'Run notification'});
   await expect(notification).toContainText('Single run queued');
+  const toast = page.locator('[data-sonner-toast]').filter({has: notification});
+  await expect(toast).toHaveCount(1);
   job = {...job, status: 'active'};
   await page.reload();
-  await expect(page.getByRole('status', {name: 'Investigation job'})).toContainText('Investigation running');
+  await expect(page.getByRole('status', {name: 'Investigation job'})).toHaveCount(0);
   await expect(notification).toContainText('Single run running');
   await expect(page.getByRole('button', {name: 'Running…', exact: true})).toBeDisabled();
   await page.screenshot({path: '../.scratch/ticket-45-active-desktop.png', fullPage: true});
@@ -81,9 +83,9 @@ test('interrupted job exposes uncertainty and never replays on reload', async ({
     await route.fulfill({json: data});
   });
   await page.goto('/dashboard/single');
-  await expect(page.getByRole('status', {name: 'Investigation job'})).toContainText('provider outcome is uncertain');
+  await expect(page.getByRole('status', {name: 'Investigation job'})).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('status', {name: 'Investigation job'})).toContainText('will not replay automatically');
+  await expect(page.getByRole('region', {name: 'Run notification'})).toContainText('Single run interrupted');
   await page.screenshot({path: '../.scratch/ticket-45-interrupted-desktop.png', fullPage: true});
   await page.setViewportSize({width: 390, height: 844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

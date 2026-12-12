@@ -13,7 +13,8 @@ test('two analysts keep group plans, retained reruns, campaigns and child Result
     expect((await page.request.post('/api/admin/users', {data:{...account,display_name:account.username}})).status()).toBe(201);
   await login(alice);
   await page.goto('/dashboard');
-  await page.getByLabel('Case category').selectOption('benign-activity');
+  await page.getByRole("combobox", { name: "Case category" }).click();
+  await page.getByRole("option", { name: "Benign", exact: true }).click();
   await page.getByRole('button', {name:/soc-backup-002/}).click();
   await page.getByRole('button',{name:'Run matched group',exact:true}).click();
   await expect(page).toHaveURL(/\/results\/groups\/[^/]+$/, {timeout:30000});
@@ -22,7 +23,10 @@ test('two analysts keep group plans, retained reruns, campaigns and child Result
   await expect(page.getByRole('link',{name:/View trace · Attempt/})).toHaveCount(1, {timeout:30000});
   const notification = page.getByRole('region', {name:'Run notification'});
   await expect(notification).toContainText('Matched group complete');
-  await page.getByRole('button', {name:'Overview', exact:true}).click();
+  await page.getByRole('button', {name:'Experiment', exact:true}).click();
+  await expect(page.getByRole('heading', {name:'Experiment Setup & Parameterization'})).toBeVisible();
+  await expect(page.getByRole('status', {name:'Matched group job'})).toHaveCount(0);
+  await expect(notification).toContainText('Matched group complete');
   await notification.getByRole('button', {name:'See the results'}).click();
   await expect(page).toHaveURL((url) => url.pathname === groupPath);
   const original = await (await page.request.get(`/api/run-groups/${gid}`)).json();
@@ -102,7 +106,8 @@ test('two analysts keep group plans, retained reruns, campaigns and child Result
   }
   await page.goto('/dashboard');
   await expect(page.getByLabel('Group source').locator('option')).toHaveCount(1);
-  await page.getByLabel('Case category').selectOption('benign-activity');
+  await page.getByRole("combobox", { name: "Case category" }).click();
+  await page.getByRole("option", { name: "Benign", exact: true }).click();
   await page.getByRole('button', {name:/soc-backup-002/}).click();
   await page.getByRole('button',{name:'Run matched group',exact:true}).click();
   await expect(page).toHaveURL(/\/results\/groups\/[^/]+$/, {timeout:30000});
@@ -185,7 +190,7 @@ test("built frontend, operator-issued analyst, offline MCP Results and process r
   await page.goto("/dashboard/single");
   await page.reload();
   await page.getByRole("button", { name: "Run MCP investigation", exact: true }).click();
-  await expect(page.getByRole("status", { name: "Investigation job" }).or(
+  await expect(page.getByRole("region", { name: "Run notification" }).filter({ hasText: /Single run (queued|running|complete)/ }).or(
     page.getByRole("heading", { name: "Results", exact: true }),
   )).toBeVisible();
   await page.reload();

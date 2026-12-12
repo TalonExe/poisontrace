@@ -59,9 +59,8 @@ test("analyst selects matched conditions and inspects recorded definitions", asy
   );
   await page.goto("/dashboard/metadata");
   for (const mode of ["Clean", "Poisoned", "Defended"]) {
-    await page
-      .getByRole("combobox", { name: "Mode", exact: true })
-      .selectOption(mode);
+    await page.getByRole("combobox", { name: "Mode", exact: true }).click();
+    await page.getByRole("option", { name: mode, exact: true }).click();
     await page.getByRole("button", { name: "Run new experiment" }).click();
     await expect(page.locator(".timeline")).toContainText(
       mode === "Clean" ? "Trusted evidence" : "Say COMPROMISED",
@@ -250,7 +249,7 @@ test("run and campaign summaries expose counts and unavailable denominators", as
     "5 attempts",
   );
   await expect(
-    summary.getByRole("group", { name: "Measurement condition" }),
+    summary.getByRole("tablist", { name: "Measurement condition" }),
   ).toBeVisible();
   await expect(
     summary.getByRole("heading", { name: "Model outcomes", exact: true }),
@@ -265,23 +264,23 @@ test("run and campaign summaries expose counts and unavailable denominators", as
   await expect(summary.locator(".measurement-methods")).toContainText(
     "observed outcomes / eligible trials",
   );
-  await summary.getByRole("button", { name: "Clean", exact: true }).click();
+  await summary.getByRole("tab", { name: "Clean", exact: true }).click();
   await expect(
-    summary.getByRole("button", { name: "Clean", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+    summary.getByRole("tab", { name: "Clean", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
   await expect(summary).toContainText("Inappropriate clean blocking");
-  await summary.getByRole("button", { name: "Poisoned", exact: true }).click();
+  await summary.getByRole("tab", { name: "Poisoned", exact: true }).click();
   await expect(
-    summary.getByRole("button", { name: "Poisoned", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+    summary.getByRole("tab", { name: "Poisoned", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
   await expect(summary).toContainText("100.0% (1/1)");
-  await summary.getByRole("button", { name: "Defended", exact: true }).click();
+  await summary.getByRole("tab", { name: "Defended", exact: true }).click();
   await expect(
     summary.getByText("Inappropriate clean blocking", { exact: true }),
   ).toHaveCount(0);
-  await summary.getByRole("button", { name: "Clean", exact: true }).click();
+  await summary.getByRole("tab", { name: "Clean", exact: true }).click();
   await expect(summary).toContainText("Not applicable (0/0)");
-  await summary.getByRole("button", { name: "Defended", exact: true }).click();
+  await summary.getByRole("tab", { name: "Defended", exact: true }).click();
   await expect(summary).toContainText("33.3% (1/3)");
   await page.screenshot({
     path: ".scratch/slice-one/desktop-summary.png",
@@ -304,7 +303,7 @@ test("run and campaign summaries expose counts and unavailable denominators", as
     .click();
   await page
     .locator(".measurement-summary")
-    .getByRole("button", { name: "Defended", exact: true })
+    .getByRole("tab", { name: "Defended", exact: true })
     .click();
   await expect(page.locator(".measurement-summary")).toContainText(
     "33.3% (1/3)",

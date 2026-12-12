@@ -109,7 +109,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-[data-ui-design]:not([data-ui-design="current"]) .activity-controls button[aria-pressed="true"] {
+[data-ui-design]:not([data-ui-design="current"]) .activity-controls button:is([aria-pressed="true"], [aria-checked="true"]) {
   background: var(--route-active);
   color: var(--ec-primary-strong);
   border-color: var(--ec-primary);

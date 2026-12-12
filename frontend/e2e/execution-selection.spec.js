@@ -352,7 +352,7 @@ test("saving and revoking a provider key retains legacy configuration records", 
   await page.getByRole("button", { name: "Save API key", exact: true }).click();
   await expect(page.getByText("API key added.")).toBeVisible();
   await page.getByRole("button", { name: "Revoke New synthetic reference" }).click();
-  await page.getByRole("dialog", { name: "Revoke New synthetic reference?" }).getByRole("button", { name: "Revoke API key" }).click();
+  await page.getByRole("alertdialog", { name: "Revoke New synthetic reference?" }).getByRole("button", { name: "Revoke API key" }).click();
   await expect(page.getByText("API key revoked.")).toBeVisible();
   const records = JSON.parse(
     await page.evaluate(() =>

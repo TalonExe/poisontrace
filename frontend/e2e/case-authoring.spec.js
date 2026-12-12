@@ -78,7 +78,7 @@ test("routine setup separates MCP authoring and returns with the current version
       exact: true,
     })
     .click();
-  await expect(page.getByRole("status")).toContainText("Saved case version 2");
+  await expect(page.getByRole("status").filter({ hasText: "Saved case version" })).toContainText("Saved case version 2");
   for (const [width, height, label] of [
     [1440, 1000, "desktop"],
     [390, 844, "mobile"],

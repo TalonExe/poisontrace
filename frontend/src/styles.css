@@ -1,4 +1,6 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
+@import "@ui-sdk/core/web.css" layer(components);
 @import "./components/layout/layout.css";
 
 /* Evidence Control palette: amber is action/brand, blue is information only. */

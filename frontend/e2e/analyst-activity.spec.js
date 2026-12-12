@@ -39,7 +39,7 @@ test("analyst reviews period activity and opens the matching saved results", asy
   await expect(page.getByText("In progress")).toBeVisible();
   const chart = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Saved attempts over time" }) });
   await expect(chart).toHaveAccessibleDescription("Standalone and matched-group investigations. 1 completed, 1 failed.");
-  await expect(page.getByRole("button", { name: "Week", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "Week", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText("1 completed · 1 failed")).toBeVisible();
   await expect(page.getByRole("article").filter({ hasText: "Interrupted jobs" }).locator("strong")).toHaveText("1");
   const weekResults = "/results/runs?start=1795363200&end=1795449600&metric=attempts&value=failed";
@@ -49,12 +49,12 @@ test("analyst reviews period activity and opens the matching saved results", asy
   await expect(page.getByRole("button", { name: /EXP-022/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /EXP-011/ })).toHaveCount(0);
   await page.goBack();
-  await page.getByRole("button", { name: "Month", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Month", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("radio", { name: "Week", exact: true }).press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Month", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "Previous period" }).click();
   await expect(chart.getByText("No saved attempts in this period.")).toBeVisible();
   await expect(chart.getByRole("link")).toHaveCount(0);
-  await page.getByRole("button", { name: "Next period" }).click();
+  await page.getByRole("radio", { name: "Month", exact: true }).click();
   await expect(chart.getByRole("link", { name: /1 failed/ })).toBeVisible();
   await expect(chart.locator('svg [aria-label*="1 failed"]')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("activity-desktop.png"), fullPage: true });

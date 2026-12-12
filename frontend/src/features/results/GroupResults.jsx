@@ -1,3 +1,4 @@
+import { SegmentedControl, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
 import { describeGroupProgress } from "./matchedGroupPresentation";
 import { Icon } from "../../components/common/Ui";
 import { InvestigationRate, OutcomeLegend } from "./InvestigationRate";
@@ -148,14 +149,22 @@ export function GroupResults({
               setHistoryPage({ groupId, index: 0 });
             }} />
         </label>
-        <div className="stitch-group-filters" role="group" aria-label="Filter saved groups by status">
+        <SegmentedControl
+          className="stitch-group-filters"
+          aria-label="Filter saved groups by status"
+          value={statusFilter}
+          onValueChange={id => {
+            setStatusFilter(id);
+            setHistoryPage({ groupId, index: 0 });
+          }}
+        >
           {statusOptions.map(([id, label, matches]) => (
-            <button key={id} type="button" data-filter={id} aria-pressed={statusFilter === id}
-              onClick={() => { setStatusFilter(id); setHistoryPage({ groupId, index: 0 }); }}>
+            <SegmentedControlItem key={id} data-filter={id} value={id}
+              onClick={() => { if (id === statusFilter) setHistoryPage({ groupId, index: 0 }); }}>
               {label} ({searchedGroups.filter(matches).length})
-            </button>
+            </SegmentedControlItem>
           ))}
-        </div>
+        </SegmentedControl>
         {loading && <p role="status">Loading saved groups…</p>}
         {error && (
           <p className="form-error" role="alert">

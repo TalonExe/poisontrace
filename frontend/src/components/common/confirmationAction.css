@@ -2,15 +2,17 @@
   position: fixed;
   inset: 0;
   z-index: 100;
-  display: grid;
-  place-items: center;
-  overflow: auto;
-  padding: 24px;
   background: color-mix(in srgb, var(--ec-text) 50%, transparent);
 }
 
 .confirmation-modal {
-  width: min(100%, 28rem);
+  position: fixed;
+  z-index: 101;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(calc(100% - 48px), 28rem);
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
   background: var(--ec-surface);
 }
 

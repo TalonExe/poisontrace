@@ -1,3 +1,6 @@
+import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
+import { PasswordInput, PasswordInputControl } from "@ui-sdk/react/password-input";
 import React, { useEffect, useRef, useState } from "react";
 import { ConfirmationAction } from "../../components/common/ConfirmationAction";
 import { PendingButton } from "../../components/common/PendingButton";
@@ -118,17 +121,18 @@ export function ApiKeySettings({
               )}
               {editing ? (
                 <form className="api-key-form" onSubmit={save}>
-                  <label className="field">
-                    <span>Key label</span>
-                    <input ref={replacement ? undefined : firstField} value={draft.label} disabled={pending}
-                      onChange={(event) => setDraft({ ...draft, label: event.target.value })} />
-                  </label>
-                  <label className="field">
-                    <span>{replacement ? "New API key" : "API key"}</span>
-                    <input ref={replacement ? firstField : undefined} type="password" autoComplete="new-password"
-                      required value={draft.secret} disabled={pending}
-                      onChange={(event) => setDraft({ ...draft, secret: event.target.value })} />
-                  </label>
+                  <Field className="field">
+                    <FieldLabel>Key label</FieldLabel>
+                    <Input ref={replacement ? undefined : firstField} value={draft.label} disabled={pending}
+                      onValueChange={label => setDraft(current => ({ ...current, label }))} />
+                  </Field>
+                  <Field className="field">
+                    <FieldLabel>{replacement ? "New API key" : "API key"}</FieldLabel>
+                    <PasswordInput required value={draft.secret} disabled={pending}
+                      onValueChange={secret => setDraft(current => ({ ...current, secret }))}>
+                      <PasswordInputControl ref={replacement ? firstField : undefined} autoComplete="new-password" />
+                    </PasswordInput>
+                  </Field>
                   <div className="settings-actions">
                     <button className="text-button" type="button" disabled={pending} onClick={close}>Cancel</button>
                     <PendingButton className="run-button" type="submit" pending={pending}

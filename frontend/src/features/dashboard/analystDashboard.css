@@ -29,7 +29,7 @@
   background: var(--ec-surface, #f8faf5);
 }
 
-.activity-controls button[aria-pressed="true"] {
+.activity-controls button:is([aria-pressed="true"], [aria-checked="true"]) {
   background: var(--ec-info-surface);
   color: var(--ec-info);
   border-color: var(--ec-series);

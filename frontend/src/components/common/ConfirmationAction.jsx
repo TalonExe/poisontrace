@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useRef, useState } from "react";
-import { Button, DialogTrigger } from "react-aria-components";
+import { AlertDialog, AlertDialogTrigger } from "@ui-sdk/react/alert-dialog";
 
 const ConfirmationDialog = lazy(() => import("./ConfirmationDialog"));
 
@@ -12,8 +12,11 @@ export function ConfirmationAction({
   const [error, setError] = useState("");
   const inFlight = useRef(false);
 
-  function changeOpen(next) {
-    if (inFlight.current) return;
+  function changeOpen(next, details) {
+    if (inFlight.current) {
+      details.cancel();
+      return;
+    }
     setError("");
     setOpen(next);
   }
@@ -36,12 +39,12 @@ export function ConfirmationAction({
   }
 
   return (
-    <DialogTrigger isOpen={open} onOpenChange={changeOpen}>
-      <Button type="button" className={className} aria-label={triggerLabel} isDisabled={disabled}>{children}</Button>
+    <AlertDialog open={open} onOpenChange={changeOpen}>
+      <AlertDialogTrigger type="button" className={className} aria-label={triggerLabel} disabled={disabled}>{children}</AlertDialogTrigger>
       {open && <Suspense fallback={null}>
         <ConfirmationDialog title={title} description={description} confirmLabel={confirmLabel}
-          pending={pending} error={error} onConfirm={confirm} onCancel={() => changeOpen(false)} />
+          pending={pending} error={error} onConfirm={confirm} />
       </Suspense>}
-    </DialogTrigger>
+    </AlertDialog>
   );
 }

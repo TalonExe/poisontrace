@@ -139,30 +139,33 @@ test("Settings follows the system theme and remembers explicit choices", async (
   const dark = "rgb(15, 19, 29)";
   const light = "rgb(245, 247, 253)";
 
-  await expect(theme).toHaveValue("system");
+  await expect(theme).toHaveText("System");
   await expect(canvas).toHaveCSS("background-color", light);
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(canvas).toHaveCSS("background-color", dark);
 
-  await theme.selectOption("light");
+  await theme.click();
+  await page.getByRole("option", { name: "Light", exact: true }).click();
   await expect(canvas).toHaveCSS("background-color", light);
   await page.reload();
-  await expect(theme).toHaveValue("light");
+  await expect(theme).toHaveText("Light");
   await expect(canvas).toHaveCSS("background-color", light);
 
   await page.emulateMedia({ colorScheme: "light" });
-  await theme.selectOption("dark");
+  await theme.click();
+  await page.getByRole("option", { name: "Dark", exact: true }).click();
   await expect(canvas).toHaveCSS("background-color", dark);
   await page.getByRole("button", { name: "Results", exact: true }).click();
   await expect(canvas).toHaveCSS("background-color", dark);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(theme).toHaveValue("dark");
+  await expect(theme).toHaveText("Dark");
   await page.screenshot({ path: test.info().outputPath("settings-dark-desktop.png") });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(theme).toBeVisible();
   expect(await page.locator("html").evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: test.info().outputPath("settings-dark-mobile.png") });
-  await theme.selectOption("system");
+  await theme.click();
+  await page.getByRole("option", { name: "System", exact: true }).click();
   await expect(canvas).toHaveCSS("background-color", light);
 });

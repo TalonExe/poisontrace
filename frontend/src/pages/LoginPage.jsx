@@ -1,3 +1,6 @@
+import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
+import { PasswordInput, PasswordInputControl } from "@ui-sdk/react/password-input";
 import React, { useState } from "react";
 import { Icon } from "../components/common/Ui";
 
@@ -34,27 +37,22 @@ export function LoginPage({ auth, onAuthenticated, notice }) {
         </div>
         <form className="login-form" onSubmit={submit}>
           {notice && <p role="status">{notice}</p>}
-          <label className="field">
-            <span>Username</span>
-            <input
+          <Field className="field">
+            <FieldLabel>Username</FieldLabel>
+            <Input
               autoComplete="username"
               value={username}
-              onChange={(event) => setUsername(event.target.value)}
+              onValueChange={setUsername}
               placeholder="analyst"
               required
             />
-          </label>
-          <label className="field">
-            <span>Passcode</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={passcode}
-              onChange={(event) => setPasscode(event.target.value)}
-              placeholder="Enter your passcode"
-              required
-            />
-          </label>
+          </Field>
+          <Field className="field">
+            <FieldLabel>Passcode</FieldLabel>
+            <PasswordInput value={passcode} onValueChange={setPasscode} required>
+              <PasswordInputControl autoComplete="current-password" placeholder="Enter your passcode" />
+            </PasswordInput>
+          </Field>
           {status === "invalid" && (
             <p className="form-error" role="alert">
               {error}

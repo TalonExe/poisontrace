@@ -128,7 +128,7 @@
   min-width: 0;
   margin: 0;
 }
-.advanced-workspace .field > span { font-size: 12px; font-weight: 500; color: var(--adv-ink); }
+.advanced-workspace .field > :is(span, [data-slot$="-label"]) { font-size: 12px; font-weight: 500; color: var(--adv-ink); }
 .advanced-workspace :is(.field input, .field textarea, .field select, .advanced-search input) {
   min-width: 0;
   width: 100%;
@@ -211,7 +211,7 @@
 .advanced-ground-truth { display: grid; gap: 16px; }
 .advanced-ground-truth .advanced-ground-toggle { font-size: 12px; }
 .advanced-ground-truth .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; margin: 12px 0 20px; }
-.advanced-ground-truth .field > span { font-size: 11px; text-transform: uppercase; font-weight: 600; letter-spacing: .06em; }
+.advanced-ground-truth .field > :is(span, [data-slot$="-label"]) { font-size: 11px; text-transform: uppercase; font-weight: 600; letter-spacing: .06em; }
 .advanced-ground-truth .field textarea {
   background: var(--adv-editor);
   color: var(--adv-editor-ink);
@@ -255,7 +255,7 @@
   font-size: 12px;
 }
 .advanced-filters button span { background: var(--adv-panel); border-radius: 3px; padding: 1px 5px; font: 11px var(--adv-mono); }
-.advanced-filters button[aria-pressed="true"] { background: var(--adv-selected); }
+.advanced-filters button:is([aria-pressed="true"], [aria-checked="true"]) { background: var(--adv-selected); }
 .advanced-filters button[data-filter="invalid"]::before, .advanced-status[data-valid="false"]::before { background: var(--adv-bad); }
 .advanced-yaml-table { overflow: clip; border-radius: 8px; box-shadow: 0 1px 2px rgb(15 23 42 / .05); }
 .advanced-yaml-table :is(.advanced-yaml-header, .advanced-yaml-row) {
@@ -365,8 +365,8 @@
   .advanced-filters { gap: 6px; }
   .advanced-filters button { border-radius: 12px; padding: 5px 13px; background: var(--adv-panel); }
   .advanced-filters button span { border-radius: 50%; background: var(--adv-secondary); }
-  .advanced-filters button[aria-pressed="true"] { background: var(--adv-accent); color: var(--adv-on-accent); }
-  .advanced-filters button[aria-pressed="true"] span { background: rgb(255 255 255 / .18); }
+  .advanced-filters button:is([aria-pressed="true"], [aria-checked="true"]) { background: var(--adv-accent); color: var(--adv-on-accent); }
+  .advanced-filters button:is([aria-pressed="true"], [aria-checked="true"]) span { background: rgb(255 255 255 / .18); }
   .advanced-yaml-table { display: grid; gap: 12px; overflow: visible; box-shadow: none; }
   .advanced-yaml-table .advanced-yaml-header {
     position: absolute;
