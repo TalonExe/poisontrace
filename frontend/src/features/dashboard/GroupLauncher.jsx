@@ -1,6 +1,7 @@
-import { describeGroupProgress, savedGroupResultsPath } from "../results/matchedGroupPresentation";
+import { Field, FieldControl, FieldLabel } from "@ui-sdk/react/field";
+import { savedGroupResultsPath } from "../results/matchedGroupPresentation";
 import { ExecutionSelection } from "./ExecutionSelection";
-import { CaseCategoryPicker, ConditionBadge, conditionDescriptions, ExperimentPanel } from "./ExperimentPanel";
+import { CaseCategoryPicker, ConditionBadge, EvaluationConditionChoices, ExperimentPanel } from "./ExperimentPanel";
 import { Icon } from "../../components/common/Ui";
 import { clearsSubmissionIntent, useSubmissionIntent } from "./submissionRecovery";
 import { observeInvestigationJobs } from "./investigationJobObserver";
@@ -36,8 +37,6 @@ export function GroupLauncher({
   const readOnly = useContentReadOnly();
   const [pending, retain] = useSubmissionIntent(storage, "group-intent");
   const [submission, setSubmission] = useState(null);
-  const [job, setJob] = useState(null);
-  const [progress, setProgress] = useState(null);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -45,9 +44,7 @@ export function GroupLauncher({
   useEffect(() => observeInvestigationJobs({
     runner,
     kind: "group",
-    onUpdate: ({ job: current, busy, progress: currentProgress }) => {
-      setJob(current);
-      setProgress(currentProgress);
+    onUpdate: ({ busy }) => {
       setRunning(busy);
       onRunningChange(busy);
     },
@@ -146,12 +143,10 @@ export function GroupLauncher({
       reportRun(accepted);
       if (!mounted.current) return;
       retain(null);
-      setJob(accepted);
       onResults(savedGroupResultsPath(accepted));
     } catch (e) {
       reportRun(null, e.message);
       if (!mounted.current) return;
-      setError(e.message);
       if (clearsSubmissionIntent(e)) retain(null);
     } finally {
       inFlight.current = false;
@@ -218,22 +213,8 @@ export function GroupLauncher({
     setFixtureKey("");
     setSchedule(next?.attacks?.length ? conditions : ["clean"]);
   };
-  const counts = describeGroupProgress(progress).counts;
-  const showJob = job && ["queued", "active", "interrupted"].includes(job.status);
   return (
     <form className="group-launcher" onSubmit={launch}>
-      {((pending && submission !== "launch") || showJob) && <article className="card group-job-status" aria-label="Matched group job" role="status">
-        {showJob && <>
-          <p><strong>{job.batch_id ? "Matched group batch" : "Matched group"} {job.status}.</strong> <span className="group-job-id">Job {job.job_id}</span></p>
-          {progress && <p><strong>{counts.completed} completed</strong>, {counts.failed} failed, {counts.interrupted} interrupted, {counts.missing} missing, {counts.queued} queued, {counts.active} active.</p>}
-          <button className="small-button" type="button" onClick={() => onResults(savedGroupResultsPath(job))}>Open group progress and Results</button>
-          {job.status === 'interrupted' && <p>The provider outcome is uncertain. No attempt will replay automatically. An explicit rerun adds new attempts and may incur new provider charges.</p>}
-        </>}
-        {pending && submission !== "launch" && <>
-          <p>{submission === "retry" ? "Retrying the saved submission…" : "The submission response is uncertain. Retry the saved submission intent to recover its job before starting different work."}</p>
-          <PendingButton className="small-button" type="button" pending={submission === "retry"} onPress={() => submit(pending, "retry")}>Retry group submission</PendingButton>
-        </>}
-      </article>}
       {error && (
         <div className="form-error group-job-status" role="alert">
           {error}{" "}
@@ -292,6 +273,13 @@ export function GroupLauncher({
         </ExperimentPanel>
         {!saved && (
           <ExperimentPanel title="3. Evaluation conditions" icon="results">
+            <EvaluationConditionChoices
+              value={schedule}
+              onChange={checked => setSchedule(conditions.filter(condition => checked.includes(condition)))}
+              disabled={running || loading || Boolean(pending)}
+              attacksAvailable={allocated}
+            />
+            <p>Selected conditions run in the order shown, once per repeat.</p>
             {schedule.some((c) => c !== "clean") && (
               <div className="stitch-attack-options">
                 <label className="field">
@@ -311,39 +299,15 @@ export function GroupLauncher({
                 </label>
               </div>
             )}
-              <fieldset className="condition-schedule">
-                <legend>Condition schedule</legend>
-                <p>Execution order follows the list below, once per repeat.</p>
-                {conditions.map((c) => (
-                  <label key={c} data-condition={c} className="experiment-condition-choice">
-                    <input
-                      type="checkbox"
-                      aria-label={c}
-                      checked={schedule.includes(c)}
-                      disabled={c !== "clean" && !allocated}
-                      onChange={(e) =>
-                        setSchedule(
-                          conditions.filter((value) =>
-                            value === c
-                              ? e.target.checked
-                              : schedule.includes(value),
-                          ),
-                        )
-                      }
-                    />
-                    <span><strong>{c}</strong><small>{conditionDescriptions[c]}</small></span>
-                  </label>
-                ))}
-              </fieldset>
               {!allocated && selected && (
                 <p>
                   This case is a clean control. No attacked or defended trials
                   are allocated.
                 </p>
               )}
-              <label className="field">
-                Group repeats
-                <input
+              <Field className="field">
+                <FieldLabel>Group repeats</FieldLabel>
+                <FieldControl
                   type="number"
                   min="1"
                   max={readOnly ? "1" : undefined}
@@ -352,7 +316,7 @@ export function GroupLauncher({
                   value={repeats}
                   onChange={(e) => setRepeats(e.target.value)}
                 />
-              </label>
+              </Field>
           </ExperimentPanel>
         )}
       </fieldset>
@@ -413,8 +377,7 @@ export function GroupLauncher({
           <strong>{Number.isInteger(count) && count > 0 ? count : "Unavailable"}</strong>
           <span>{batch && `${batchCases.length} cases × `}{conditionCount} {conditionCount === 1 ? "condition" : "conditions"} × {saved?.plan.repeats || repeats || "?"} {Number(saved?.plan.repeats ?? repeats) === 1 ? "repeat" : "repeats"}</span>
         </div>
-        {batch && <div>
-          <p>Synthetic replay. Preview results stay in this workspace until refresh or sign-out.</p>
+        {batch && (incompatibleCases.length > 0 || count > batchAttemptLimit) && <div>
           {incompatibleCases.length > 0 && <ul aria-label="Fixture compatibility">{incompatibleCases.map(item =>
             <li key={item.case_id}>{item.name} cannot use the selected fixture.</li>)}</ul>}
           {count > batchAttemptLimit && <p role="status">Matched group batches allow up to 15 attempts.</p>}
@@ -434,7 +397,6 @@ export function GroupLauncher({
             before running.
           </p>
         )}
-        {batch && <p>Run batch submits the schedule. Gemini and OpenAI attempts can incur provider charges.</p>}
         {batch && <PendingButton className="run-button" type="button" onPress={launchBatch}
           pending={submission === "launch"} disabled={!ready}>Run batch</PendingButton>}
         <PendingButton
@@ -449,12 +411,15 @@ export function GroupLauncher({
               ? "Rerun matched group"
               : batch ? "Preview batch" : "Run matched group"}
         </PendingButton>
+        {pending && submission !== "launch" && <div className="group-job-status" aria-label="Matched group submission" role="status">
+          <p>{submission === "retry" ? "Retrying the saved submission…" : "The submission response is uncertain. Retry the saved submission intent to recover its job before starting different work."}</p>
+          <PendingButton className="small-button" type="button" pending={submission === "retry"} onPress={() => submit(pending, "retry")}>Retry group submission</PendingButton>
+        </div>}
         {submission === "launch" && (
           <p role="status">
             Submitting a durable schedule of {count} attempts. Progress is saved and can be reopened after leaving this page.
           </p>
         )}
-        {running && !submission && <p>Follow the accepted job in progress or Results.</p>}
       </aside>
     </form>
   );

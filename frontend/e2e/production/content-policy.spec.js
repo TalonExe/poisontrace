@@ -63,7 +63,7 @@ test('production content policy retains local authoring and hosted read/run acce
     expect((await (await page.request.get(`/api/scenarios/${draftId}`)).json()).valid).toBe(true);
     const deleteScenario = page.getByRole('button',{name:'Delete scenario',exact:true});
     await deleteScenario.click();
-    const confirmation = page.getByRole('dialog', {name:'Delete scenario file?'});
+    const confirmation = page.getByRole('alertdialog', {name:'Delete scenario file?'});
     const scenario = await (await page.request.get(`/api/scenarios/${draftId}`)).json();
     await expect(confirmation).toContainText(scenario.filename);
     await expect(confirmation.getByRole('button', {name:'Cancel'})).toBeFocused();

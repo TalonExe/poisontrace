@@ -24,23 +24,22 @@ test("Experiment filters selectable case cards by authored category", async ({ p
     await page.emulateMedia({ colorScheme, reducedMotion });
     await page.goto(route);
     const picker = page.getByRole("combobox", { name: "Case category" });
-    await expect(picker.getByRole("option")).toHaveText(["Malicious", "Benign", "False positives"]);
     const cards = page.getByRole("group", { name: "Cases in selected category" });
     await expect(cards.getByRole("button")).toHaveText(/Incident/);
-    await picker.selectOption("benign-activity");
+    await picker.click();
+    await expect(page.getByRole("listbox").getByRole("option")).toHaveText(["Malicious", "Benign", "False positives"]);
+    await page.getByRole("option", { name: "Benign", exact: true }).click();
     await expect(cards.getByRole("button")).toHaveText(/Backup/);
     await expect(cards.getByRole("button")).toHaveAttribute("aria-pressed", "false");
     await cards.getByRole("button", { name: /Backup/ }).click();
     await expect(cards.getByRole("button", { name: /Backup/ })).toHaveAttribute("aria-pressed", "true");
-    await picker.selectOption("false-positive-alert");
+    await picker.click();
+    await page.getByRole("option", { name: "False positives", exact: true }).click();
     await expect(cards.getByRole("button")).toHaveText(/Alert/);
-    await picker.focus();
-    await picker.evaluate(select => {
-      for (const category of ["malicious-incident", "benign-activity", "false-positive-alert"]) {
-        select.value = category;
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    });
+    for (const label of ["Malicious", "Benign", "False positives"]) {
+      await picker.press("Enter");
+      await page.getByRole("option", { name: label, exact: true }).click();
+    }
     await expect(picker).toBeFocused();
     await expect(cards.getByRole("button")).toHaveAttribute("aria-pressed", "false");
     await expect(cards.getByRole("button")).toHaveText(/Alert/);
@@ -170,7 +169,7 @@ test("an analyst starts a clean offline sample explicitly and opens its saved ru
   await page
     .getByRole("button", { name: "Run investigation", exact: true })
     .click();
-  await expect(page.getByText(/Investigation queued/)).toBeVisible();
+  await expect(notification).toContainText("Single run queued");
   sampleJob = { ...sampleJob, status: "completed", run_id: 9 };
   await expect(
     page.getByRole("button", { name: "View saved run" }),
@@ -178,6 +177,8 @@ test("an analyst starts a clean offline sample explicitly and opens its saved ru
   await expect(
     page.getByRole("button", { name: "View saved run" }),
   ).toBeFocused();
+  await expect(notification).toContainText("Single run complete");
+  await expect(page.getByRole("status", { name: "Investigation job" })).toHaveCount(0);
   await captureAtBothWidths(page, "completed");
   await page.getByRole("button", { name: "View saved run" }).click();
   await expect(page).toHaveURL(/\/results\/runs\/9$/);
@@ -257,7 +258,7 @@ test("Settings manages API keys independently of saved configurations", async ({
   await expect(page.getByText("replacement-test-key")).toHaveCount(0);
   const revoke = page.getByRole("button", { name: "Revoke Research key" });
   await revoke.click();
-  const confirmation = page.getByRole("dialog", { name: "Revoke Research key?" });
+  const confirmation = page.getByRole("alertdialog", { name: "Revoke Research key?" });
   await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(confirmation).toHaveCount(0);

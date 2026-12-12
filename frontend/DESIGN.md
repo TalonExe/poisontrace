@@ -179,7 +179,7 @@ The Appearance selector offers System, Light, and Dark. Separate OpenAI and Goog
 
 Use 110 ms ease-out transitions on selection borders and fills and on the pre-flight readiness badge. When the Experiment mode or category changes, or when a Results view or saved detail appears, bring the new content in over 140 ms from 88% opacity. Use the same treatment for the content of an opening Results disclosure. The native summary and its keyboard behavior stay in place.
 
-The Execution Monitor fades in and out over 140 ms. Dismiss removes it from keyboard and assistive technology navigation immediately. The determinate bar interpolates its fill over 180 ms. The native progress value and attempt counts update with each poll.
+The Execution Monitor uses Sonner's default entry and exit animations. The determinate bar interpolates its fill over 180 ms. The native progress value and attempt counts update with each poll.
 
 Once a notification finishes or reports an error, a thin white bar drains over six seconds before the notification dismisses. While work is pending, the monitor shows execution progress. With reduced motion enabled, the notice dismisses at six seconds without a moving bar or fade.
 

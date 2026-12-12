@@ -1,3 +1,4 @@
+import { SegmentedControl, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
 import { useActivityRange } from "./useActivityRange";
 import React, { lazy, Suspense, useState } from "react";
 import { Sidebar } from "../../components/layout/Sidebar";
@@ -112,13 +113,15 @@ export function AnalystDashboard({ runner, onNavigate, ...navigation }) {
         <div><h1>Analyst dashboard</h1><p>Your investigation activity · {timezone}</p></div>
       </section>
       <div className="activity-controls" role="group" aria-label="Reporting period">
-        <div className="activity-period-mode">
+        <SegmentedControl className="activity-period-mode" aria-label="Period length" value={mode}
+          onValueChange={value => { setMode(value); setOffset(0); }}>
           {["week", "month"].map(option => (
-            <button key={option} type="button" aria-pressed={mode === option} onClick={() => { setMode(option); setOffset(0); }}>
+            <SegmentedControlItem key={option} value={option}
+              onClick={() => { if (option === mode) setOffset(0); }}>
               {option === "week" ? "Week" : "Month"}
-            </button>
+            </SegmentedControlItem>
           ))}
-        </div>
+        </SegmentedControl>
         <div className="activity-period-nav">
           <button type="button" aria-label="Previous period" onClick={() => setOffset(value => value - 1)}>‹</button>
           <span aria-live="polite">{activityRange(start, end)}{offset === 0 && <small>In progress</small>}</span>

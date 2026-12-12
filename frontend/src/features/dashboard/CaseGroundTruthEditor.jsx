@@ -1,5 +1,7 @@
+import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field";
+import { Textarea } from "@ui-sdk/react/textarea";
 import { useContentReadOnly } from "../../components/ContentPolicy";
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Icon } from "../../components/common/Ui";
 import { PendingButton } from "../../components/common/PendingButton";
 
@@ -63,7 +65,6 @@ function CaseIdentity({ data }) {
 
 export function CaseGroundTruthEditor({ runner, caseId, onSaved, onPendingChange }) {
   const readOnly = useContentReadOnly();
-  const jsonStatusId = useId();
   const [open, setOpen] = useState(!readOnly);
   const [data, setData] = useState(null);
   const [targets, setTargets] = useState("{}");
@@ -167,19 +168,19 @@ export function CaseGroundTruthEditor({ runner, caseId, onSaved, onPendingChange
                     value={data.expected_decision?.[key] || ""} onChange={value => updateDecision(key, value)} />
                 ))}
               </div>
-              <label className="field">
-                <span>Attack predicates JSON</span>
-                <textarea disabled={pending} value={targets} onChange={event => setTargets(event.target.value)}
-                  aria-describedby={jsonStatusId} aria-invalid={Boolean(predicates.error)} rows={6} spellCheck={false} />
-              </label>
-              <p className="advanced-json-status" id={jsonStatusId} data-valid={!predicates.error}>{predicates.error || "Valid JSON object"}</p>
+              <Field className="field" invalid={Boolean(predicates.error)}>
+                <FieldLabel>Attack predicates JSON</FieldLabel>
+                <Textarea disabled={pending} value={targets} onValueChange={setTargets} rows={6} spellCheck={false} />
+                <FieldError className="advanced-json-status" data-valid={false}>{predicates.error}</FieldError>
+              </Field>
+              {!predicates.error && <p className="advanced-json-status" data-valid>Valid JSON object</p>}
               <p className="advanced-version-note">Allocated attack families: {data.supported_attack_families?.join(", ") || "none, clean control"}.</p>
             </>}
           </>}
         </div>
         {open && data && !readOnly && (
           <div className="advanced-panel advanced-save-case">
-            <PendingButton type="submit" className="run-button" pending={pending}><Icon name="save" />Save ground truth as new version</PendingButton>
+            <PendingButton type="submit" className="run-button" pending={pending}><Icon name="save" /><span>Save ground truth as new version</span></PendingButton>
             <p>Saving creates a new case version for future experiments. Earlier Results and saved reruns retain their pinned versions.</p>
           </div>
         )}

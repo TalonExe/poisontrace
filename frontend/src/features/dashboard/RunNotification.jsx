@@ -1,5 +1,6 @@
 import { describeGroupProgress, savedGroupResultsPath } from "../results/matchedGroupPresentation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
+import { Toaster, toast } from "sonner";
 import { sessionGeneration } from "../../lib/http/sessionExpiry";
 import { isOutstandingJob, observeInvestigationJobs, readInvestigationJobs } from "./investigationJobObserver";
 
@@ -14,7 +15,8 @@ const statusLabels = {
 const dismissalDelayMs = 6000;
 
 export function RunNotification({ runner, notice: runNotice, setNotice, previewNotice, setPreviewNotice, onResults }) {
-  const [dismissedNotice, setDismissedNotice] = useState(null);
+  const toasterId = useId();
+  const toastId = useRef(null);
   const activeNotice = runNotice ?? previewNotice;
   const setActiveNotice = runNotice ? setNotice : setPreviewNotice;
   const busy = isOutstandingJob(activeNotice?.job);
@@ -24,9 +26,6 @@ export function RunNotification({ runner, notice: runNotice, setNotice, previewN
   const terminal = Boolean(activeNotice && !busy && (activeNotice.job || activeNotice.error));
 
   const dismiss = useCallback(() => {
-    if (window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-      setDismissedNotice(activeNotice);
-    }
     setActiveNotice(current => current === activeNotice ? null : current);
   }, [activeNotice, setActiveNotice]);
 
@@ -41,8 +40,10 @@ export function RunNotification({ runner, notice: runNotice, setNotice, previewN
     const generation = sessionGeneration();
     readInvestigationJobs(runner).then((jobs) => {
       if (!active || generation !== sessionGeneration()) return;
-      const current = jobs.find((item) => isOutstandingJob(item) &&
-        !item.campaign_id && item.workflow !== "metadata-v1");
+      const investigations = jobs.filter((item) => !item.campaign_id && item.workflow !== "metadata-v1");
+      const [latest] = investigations;
+      const current = investigations.find(isOutstandingJob) ??
+        (latest?.status === "interrupted" ? latest : null);
       if (current) setNotice((previous) => previous ?? {
         kind: current.batch_id ? "batch" : current.group_id ? "group" : "single",
         job: current,
@@ -67,16 +68,38 @@ export function RunNotification({ runner, notice: runNotice, setNotice, previewN
     });
   }, [runner, runBusy, kind, jobId, setNotice]);
 
-  const notice = activeNotice ?? dismissedNotice;
-  if (!notice) return null;
+  useEffect(() => {
+    if (!activeNotice) {
+      if (toastId.current !== null) toast.dismiss(toastId.current);
+      toastId.current = null;
+      return;
+    }
+    toastId.current = toast.custom(
+      () => <RunNotificationCard notice={activeNotice} dismiss={dismiss} onResults={onResults} />,
+      {
+        ...(toastId.current !== null && { id: toastId.current }),
+        toasterId,
+        duration: Infinity,
+        dismissible: terminal,
+        onDismiss: dismiss,
+      },
+    );
+  }, [activeNotice, dismiss, onResults, terminal, toasterId]);
+  useEffect(() => () => {
+    if (toastId.current !== null) toast.dismiss(toastId.current);
+    toastId.current = null;
+  }, []);
 
-  const dismissed = !activeNotice;
+  return <Toaster id={toasterId} className="run-notification-toaster" style={{ "--width": "384px" }} />;
+}
+
+function RunNotificationCard({ notice, dismiss, onResults }) {
   const job = notice.job;
   const group = notice.kind === "group";
   const preview = notice.kind === "batch-preview";
   const batch = notice.kind === "batch";
   const label = preview ? "Synthetic batch preview" : batch ? "Matched group batch" : group ? "Matched group" : "Single run";
-  const pending = busy || (!job && !notice.error);
+  const pending = isOutstandingJob(job) || (!job && !notice.error);
   const outcome = preview ? notice.resultPath : (batch || group)
     ? savedGroupResultsPath(job)
     : job?.run_id && ("/results/runs/" + encodeURIComponent(job.run_id));
@@ -84,8 +107,7 @@ export function RunNotification({ runner, notice: runNotice, setNotice, previewN
     : notice.error ? `${label} could not start` : `Starting ${label.toLowerCase()}…`;
 
   function openOutcome() {
-    setDismissedNotice(null);
-    setActiveNotice(null);
+    dismiss();
     onResults(outcome);
   }
 
@@ -94,13 +116,7 @@ export function RunNotification({ runner, notice: runNotice, setNotice, previewN
   const status = job?.status ?? (notice.error ? "failed" : "starting");
 
   return (
-    <section className="run-notification" aria-label="Run notification" data-status={status}
-      data-dismissed={dismissed} inert={dismissed} aria-hidden={dismissed || undefined}
-      onTransitionEnd={event => {
-        if (dismissed && event.target === event.currentTarget && event.propertyName === "opacity") {
-          setDismissedNotice(null);
-        }
-      }}>
+    <section className="run-notification" aria-label="Run notification" data-status={status}>
       <header className="run-notification-heading">
         <h2><span aria-hidden="true" />Execution Monitor</h2>
         <span className="run-notification-badge">
@@ -108,7 +124,7 @@ export function RunNotification({ runner, notice: runNotice, setNotice, previewN
         </span>
       </header>
       <div className="run-notification-card">
-        <div role={notice.error && !group ? "alert" : "status"} aria-atomic="true">
+        <div role={notice.error ? "alert" : "status"} aria-atomic="true">
           <strong>{title}</strong>
           {notice.error && <p>{notice.error}</p>}
           {progress && (

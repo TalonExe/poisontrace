@@ -113,7 +113,8 @@ test("durable group reconnects after an uncertain response and retains its submi
   }
   await expect(page.getByText(/The submission response is uncertain/)).toBeVisible();
   await page.reload();
-  await expect(page.getByText(/Matched group active/)).toBeVisible();
+  await expect(page.getByRole("region", {name:"Run notification"})).toContainText("Matched group running");
+  await expect(page.getByRole("status", {name:"Matched group job"})).toHaveCount(0);
   await capture("active");
   await page.getByRole("button", {name:"Retry group submission",exact:true}).click();
   await expect(page).toHaveURL(/\/results\/groups\/fixed-group$/);

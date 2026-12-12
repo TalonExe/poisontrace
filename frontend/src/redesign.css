@@ -105,7 +105,7 @@ button { min-height: 32px; border-radius: 4px; }
 .search-field { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--ec-border); border-radius: 6px; max-width: 220px; }
 .search-field input { border: 0; outline: none; background: transparent; width: 100%; min-width: 0; font-size: 14px; }
 .field { display: grid; gap: 8px; font-size: 14px; margin: 0; }
-.field > span { font-size: 13px; color: var(--ec-text-muted); }
+.field > :is(span, [data-slot$="-label"]) { font-size: 13px; color: var(--ec-text-muted); }
 .field input, .field textarea, .field select, .credential-fields input, .credential-fields select { width: 100%; min-height: 32px; padding: 5px 10px; border: 1px solid var(--ec-border-strong); border-radius: 4px; background: var(--ec-surface-raised); color: var(--ec-text); font-size: 14px; }
 .select-wrap { position: relative; }
 .select-wrap select { appearance: none; padding-right: 36px; }
@@ -271,7 +271,7 @@ footer { padding: 24px 0; font-size: 12px; color: var(--ec-text-subtle); }
 .measurement-conditions { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--ec-border); }
 .measurement-conditions button { padding: 8px 16px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ec-text-muted); }
 .measurement-conditions button:hover { color: var(--ec-text); background: var(--ec-surface-raised); }
-.measurement-conditions button[aria-pressed="true"] { border-bottom-color: var(--ec-primary); color: var(--ec-primary); font-weight: 600; }
+.measurement-conditions button[aria-selected="true"] { border-bottom-color: var(--ec-primary); color: var(--ec-primary); font-weight: 600; }
 .measurement-condition-counts { margin: 12px 0 24px; font-size: 13px; }
 .measurement-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 24px 32px; }
 .measurement-group { min-width: 0; }

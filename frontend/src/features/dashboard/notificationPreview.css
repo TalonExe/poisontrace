@@ -14,9 +14,6 @@
 }
 
 .notification-preview-panel {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: calc(100% + 8px);
   display: grid;
   min-width: 112px;
   padding: 6px;

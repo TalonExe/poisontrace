@@ -4,7 +4,7 @@ import {
   resolveExecution,
 } from "../../utils/executionSelection";
 import { GroupLauncher } from "./GroupLauncher";
-import { CaseCategoryPicker, ConditionBadge, conditionDescriptions, ExperimentPanel } from "./ExperimentPanel";
+import { CaseCategoryPicker, ConditionBadge, EvaluationConditionChoices, ExperimentPanel } from "./ExperimentPanel";
 import { clearsSubmissionIntent, prepareSubmissionIntent, useSubmissionIntent, useSubmissionJob } from "./submissionRecovery";
 import { isOutstandingJob } from "./investigationJobObserver";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -98,8 +98,8 @@ export function ExperimentDashboard({
   const [sampleResultId, setSampleResultId] = useState(null);
   const savedRunButton = useRef(null);
   useEffect(() => {
-    if (sampleResultId && job?.run_id === sampleResultId) savedRunButton.current?.focus();
-  }, [sampleResultId, job?.run_id]);
+    if (sampleResultId) savedRunButton.current?.focus();
+  }, [sampleResultId]);
   const running = groupMode ? groupRunning : submitting || isOutstandingJob(job);
   const jobKind = investigation ? "single" : entry === "/dashboard/campaign" ? "campaign" : "metadata";
   const intentStorageKey = investigation ? "investigation-intent" : `${jobKind}-intent`;
@@ -338,20 +338,10 @@ export function ExperimentDashboard({
         </div>
         {investigation && !groupMode && (
           <PendingButton className="run-button" aria-label="Launch configured investigation" pending={submitting} disabled={singleLaunchDisabled} onClick={startRun}>
-            <Icon name="arrow" /> Run investigation
+            <Icon name="arrow" /> <span>Run investigation</span>
           </PendingButton>
         )}
       </section>
-      {!groupMode && job && <div className="card investigation-job-status" role="status" aria-label={investigation ? "Investigation job" : "Metadata job"}>
-          <div>
-            <p>{investigation ? "Investigation" : job.campaign_id ? "Campaign" : "Metadata experiment"} {job.status === "active" ? "running" : job.status}. {sampleResultId ? "" : `Job ${job.job_id}`}</p>
-            {['queued', 'active'].includes(job.status) && <p>You can leave this page and return to follow this job.</p>}
-            {job.status === 'interrupted' && <p>The provider outcome is uncertain. This job will not replay automatically. Starting another investigation may incur a new provider charge.</p>}
-            {job.status === 'failed' && <p>The attempt failed. {job.error_category}</p>}
-          </div>
-          {job.run_id && <button ref={savedRunButton} className={sampleResultId ? "run-button" : "small-button"} type="button" onClick={() => openJobResults(job)}>{investigation ? "View saved run" : "Open metadata result"}</button>}
-          {job.campaign_id && <button type="button" onClick={() => openJobResults(job)}>Open campaign results</button>}
-        </div>}
       <div className={investigation ? "execution-mode stitch-mode" : "execution-mode"} role="group" aria-label="Execution workflow">
         <button type="button" aria-pressed={!batch && !groupMode && investigation}
           className={!batch && !groupMode && investigation ? "active" : ""} disabled={running}
@@ -366,13 +356,6 @@ export function ExperimentDashboard({
           ? "Compare selected conditions using the same case and model."
           : "Single run submits one selected case under one condition."}</p>}
       </div>
-      {running && (
-        <p role="status">
-          {investigation && !groupMode
-            ? 'Investigation job in progress. You can return to this page to follow its saved status.'
-            : groupMode ? 'Matched group job in progress. You can leave and return to follow its saved progress.' : `${batch ? 'Campaign' : 'Experiment'} running. Results will open when this request finishes.`}
-        </p>
-      )}
       {loadError && (
         <p className="form-error" role="alert">
           {loadError}
@@ -454,16 +437,12 @@ export function ExperimentDashboard({
                               )}
                             </select>
                           </label>
-                          <div className="stitch-condition-grid" role="group" aria-label="Evaluation condition choices">
-                            {Object.entries(conditionDescriptions).map(([value, description]) => (
-                              <button type="button" key={value} data-condition={value} aria-pressed={condition === value}
-                                disabled={running || casesLoading || !caseId || (value !== "clean" && !selectedCase?.attacks?.length)}
-                                onClick={() => selectCondition(value)}>
-                                <ConditionBadge condition={value} />
-                                <span>{description}</span>
-                              </button>
-                            ))}
-                          </div>
+                          <EvaluationConditionChoices
+                            value={condition}
+                            onChange={selectCondition}
+                            disabled={running || casesLoading || !caseId}
+                            attacksAvailable={Boolean(selectedCase?.attacks?.length)}
+                          />
                         {attacked && (
                           <div className="stitch-attack-options">
                             <label className="field">
@@ -741,13 +720,11 @@ export function ExperimentDashboard({
                     </div>
                   )}
                 </dl>
-                <p className="specification-note">
+                {(batch || !investigation) && <p className="specification-note">
                   {batch
                     ? "Existing campaign selection and model settings apply. Inspect each saved attempt on Results."
-                    : investigation
-                      ? "Synthetic evidence only. Recommendations do not change incident state."
-                      : "This workflow retrieves no evidence and executes no external MCP tool."}
-                </p>
+                    : "This workflow retrieves no evidence and executes no external MCP tool."}
+                </p>}
                 {batch && Boolean(pendingIntent?.campaign?.excluded_files?.length) && (
                   <p role="status">Invalid scenario files excluded: {pendingIntent.campaign.excluded_files.join(", ")}.</p>
                 )}
@@ -798,14 +775,29 @@ export function ExperimentDashboard({
                     <button className="small-button" type="button" disabled={running || !sampleAvailable} onClick={prepareSample}>
                       Try a sample investigation
                     </button>
-                    <p>{sampleRun && !sampleResultId ? "Sample ready to review." : !casesLoading && !sampleAvailable
-                      ? "The sample case is unavailable." : "Prepares a predefined offline case. No API key required."}</p>
+                    {sampleRun && !sampleResultId
+                      ? <p>Sample ready to review.</p>
+                      : !casesLoading && !sampleAvailable && <p>The sample case is unavailable.</p>}
+                    {sampleResultId && <button ref={savedRunButton} className="small-button" type="button"
+                      onClick={() => openJobResults({ run_id: sampleResultId })}>View saved run</button>}
                   </section>
                 )}
                 {investigation && submitting && <p role="status">Submitting investigation…</p>}
-                {!investigation && <p className="run-destination">
-                  Follow the saved job status here, then open its exact result in Results.
+                {!investigation && submitting && <p role="status">
+                  {batch ? "Campaign" : "Experiment"} running. Results will open when this request finishes.
                 </p>}
+                {!investigation && !submitting && job && (
+                  <div className="run-destination">
+                    <p role="status">
+                      {job.campaign_id ? "Campaign" : "Metadata experiment"} {job.status === "active" ? "running" : job.status}.
+                      {job.status === "interrupted" && " The provider outcome is uncertain. This job will not replay automatically."}
+                      {job.status === "failed" && job.error_category && ` ${job.error_category}`}
+                    </p>
+                    {(job.campaign_id || job.run_id) && <button className="small-button" type="button" onClick={() => openJobResults(job)}>
+                      {job.campaign_id ? "Open campaign results" : "Open metadata result"}
+                    </button>}
+                  </div>
+                )}
               </section>
             </div>
             <article className="card recent-activity">

@@ -1,8 +1,16 @@
 # Litmus status
 
-Current documentation snapshot (2026-12-10). Accepted ADR decisions remain authoritative. Their dated implementation-pending statements record adoption context. Current source and this status establish what is implemented. Replace superseded status instead of appending session narratives.
+Current documentation snapshot (2026-12-12). Accepted ADR decisions remain authoritative. Their dated implementation-pending statements record adoption context. Current source and this status establish what is implemented. Replace superseded status instead of appending session narratives.
 
 ## Implementation and working tree
+
+Single and matched experiment setup share the evaluation condition card layout, badges, descriptions, and selected styling. Single runs use one selection and matched groups can schedule multiple conditions in the displayed order. The production build, 59 frontend unit tests, 104 mocked browser tests, and desktop and mobile captures of both workflows passed. [Verification report](../.scratch/verify-20261212-190003-47b5d9f8/summary.json) [Visual report](../.scratch/ui-20261212-190216-083a5f78/summary.json)
+
+The React frontend uses Vercel UI SDK for shared confirmations and pending actions, case and theme selection, runtime and condition controls, dashboard and scenario filters, measurement tabs, sign-in and authoring fields, and the development notification preview. The build, 59 frontend unit tests, 427 backend tests, 104 mocked browser tests, nine connected browser tests, and both five-test production profiles passed. The final filter adjustments passed 18 focused browser tests. Fresh Experiment and Settings captures passed desktop and mobile layout checks. [Verification report](../.scratch/verify-20261212-184436-3b448922/summary.json) [Visual report](../.scratch/ui-20261212-185523-f00629d1/summary.json)
+
+The bottom-right Execution Monitor renders its existing card in Sonner using Sonner's default entry and exit animations. Run progress, the six-second terminal countdown, dismissal, and saved Results navigation are preserved. The build, 59 frontend unit tests, and 104 mocked browser tests passed. [Verification report](../.scratch/verify-20261212-181816-b4eb0fc8/summary.json)
+
+Experiment shows single and matched run notifications in the bottom-right Execution Monitor. The sample's saved-run button sits in the Sample investigation section, and matched submission recovery sits beside the launch controls. Metadata jobs show status beside their launch controls. The build, 59 frontend unit tests, 104 mocked browser tests, and both production-profile browser suites passed. Nine connected browser checks passed before the final adjustments to matched error announcements and metadata submission status. The full backend suite was stopped before completion. [Frontend and production report](../.scratch/verify-20261212-180356-7327ba7c/summary.json)
 
 Experiment and the Execution Monitor share job observation within the signed-in analyst workspace. Explicit retries keep the original submission intent, and acknowledged jobs reconnect by saved job ID. The Execution Monitor and Results share matched group progress and destinations. Dashboard buckets and Results drill-down share calendar selection rules. Complete Windows verification passed with 427 backend tests, 59 frontend unit tests, 104 mocked browser tests, and the connected and both production-profile browser suites. [Complete report](../.scratch/verify-20261210-000315-07f4f2b0/summary.json)
 

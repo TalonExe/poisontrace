@@ -75,8 +75,9 @@ test("synthetic batch replays through the monitor and opens case comparisons and
   await expect(page.getByRole("progressbar", { name: "Batch preview progress" })).toHaveAttribute("max", "6");
   await page.getByRole("button", { name: "See the results" }).click();
   await expect(page.getByRole("heading", { name: "Synthetic batch preview" })).toBeVisible();
-  await expect(page.getByText("5 completed · 1 failed")).toBeVisible();
-  await expect(page.getByText("2 completed · 1 failed")).toBeVisible();
+  const results = page.getByRole("main");
+  await expect(results.getByText("5 completed · 1 failed")).toBeVisible();
+  await expect(results.getByText("2 completed · 1 failed")).toBeVisible();
   await page.screenshot({ path: ".scratch/batch-preview-mobile.png", fullPage: true });
   await page.getByRole("link", { name: "First incident comparison" }).click();
   await expect(page.getByRole("heading", { name: "First incident" })).toBeVisible();

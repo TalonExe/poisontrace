@@ -25,6 +25,10 @@ Keep secrets in the environment. Never commit `.env`, API keys, real credentials
 
 ## Agent skills
 
+### ui-sdk
+
+Before using ui-sdk, follow the ui-sdk skill if it is installed and read `frontend/node_modules/@ui-sdk/react/docs/llms.txt`. When building a new component, also search `frontend/node_modules/@ui-sdk/react/docs/core.md` by heading and read `rendering.md` in the same directory.
+
 ### Issue tracker
 
 Issues are tracked in GitHub Issues for `TalonExe/poisontrace`. See `docs/agents/issue-tracker.md`.

@@ -42,7 +42,7 @@ test('reset failures, cancellation and target changes clear entered passcodes', 
   await page.getByRole('button',{name:/First analyst first/}).click();
   const disable = page.getByRole('button', {name:'Disable account',exact:true});
   await disable.click();
-  const confirmation = page.getByRole('dialog', {name:'Disable account: First analyst?'});
+  const confirmation = page.getByRole('alertdialog', {name:'Disable account: First analyst?'});
   await expect(confirmation.getByRole('button', {name:'Cancel'})).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(disable).toBeFocused();

@@ -1,3 +1,4 @@
+import { Radio, RadioGroup } from "@ui-sdk/react/radio";
 import React, { useEffect, useMemo, useState } from "react";
 import { workspaceStorage } from "../../utils/workspaceStorage";
 import { loadSessions } from "../../utils/sessions";
@@ -92,19 +93,21 @@ export function ExecutionSelection({
         </p>
       )}
       {!required && (
-        <div className="stitch-runtime-grid" role="group" aria-label="Execution runtime">
-          <button type="button" disabled={disabled} aria-pressed={value === "scripted"} onClick={() => onChange("scripted")}>
+        <RadioGroup className="stitch-runtime-grid" aria-label="Execution runtime"
+          value={value === "scripted" ? "scripted" : "provider"}
+          onValueChange={runtime => onChange(runtime === "scripted" ? "scripted" : providerChoice.value)}>
+          <Radio value="scripted" disabled={disabled}>
             <strong>Scripted offline</strong><span>Deterministic local execution. No API key required.</span>
-          </button>
+          </Radio>
           {providerChoice ? (
-            <button type="button" disabled={disabled} aria-pressed={value !== "scripted"}
-              onClick={() => { if (!execution.valid || value === "scripted") onChange(providerChoice.value); }}>
+            <Radio value="provider" disabled={disabled}
+              onClick={() => { if (value !== "scripted" && !execution.valid) onChange(providerChoice.value); }}>
               <strong>Provider and model execution</strong><span>Uses the selected model and matching saved credential.</span>
-            </button>
+            </Radio>
           ) : (
             <div><strong>Provider and model execution</strong><span>Save an API key in Settings to use a provider.</span></div>
           )}
-        </div>
+        </RadioGroup>
       )}
       <div className="stitch-execution-details">
         <label className="field">

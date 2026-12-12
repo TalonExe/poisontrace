@@ -1,7 +1,9 @@
+import { Checkbox, CheckboxGroup } from "@ui-sdk/react/checkbox";
+import { Radio, RadioGroup } from "@ui-sdk/react/radio";
 import React, { useState } from "react";
-import { Icon } from "../../components/common/Ui";
+import { Icon, Select } from "../../components/common/Ui";
 
-export const conditionDescriptions = {
+const conditionDescriptions = {
   clean: "Uses trusted tool metadata to establish the baseline decision.",
   poisoned: "Exposes the model to the case's selected evaluation fixture.",
   defended: "Checks discovered tool definitions and calls against the approved manifest.",
@@ -19,6 +21,34 @@ export function ExperimentPanel({ title, icon, children }) {
 export function ConditionBadge({ condition }) {
   const label = condition[0].toUpperCase() + condition.slice(1);
   return <span className="experiment-condition-badge" data-condition={condition}>{label}</span>;
+}
+
+export function EvaluationConditionChoices({ value, onChange, disabled, attacksAvailable }) {
+  const multiple = Array.isArray(value);
+  const Group = multiple ? CheckboxGroup : RadioGroup;
+  const Choice = multiple ? Checkbox : Radio;
+
+  return (
+    <Group
+      className="stitch-condition-grid"
+      aria-label="Evaluation condition choices"
+      value={value}
+      onValueChange={onChange}
+    >
+      {Object.entries(conditionDescriptions).map(([condition, description]) => (
+        <Choice
+          key={condition}
+          value={condition}
+          data-condition={condition}
+          aria-label={multiple ? condition : undefined}
+          disabled={disabled || (condition !== "clean" && !attacksAvailable)}
+        >
+          <ConditionBadge condition={condition} />
+          <span>{description}</span>
+        </Choice>
+      ))}
+    </Group>
+  );
 }
 
 const caseCategories = [
@@ -39,15 +69,16 @@ export function CaseCategoryPicker({ cases, value, additionalIds = [], onChange,
   const uncategorized = cases.filter(item => !hasCategory(item));
   return (
     <>
-      <label className="field">
-        <span>Case category</span>
-        <select value={category} disabled={disabled} onChange={event => {
-          setFilter(event.target.value);
+      <Select
+        label="Case category"
+        value={category}
+        disabled={disabled}
+        options={caseCategories}
+        onChange={next => {
+          setFilter(next);
           onChange("");
-        }}>
-          {caseCategories.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-      </label>
+        }}
+      />
       {matches.length > 0 && <CaseCards key={category} cases={matches} selectedIds={[value, ...additionalIds]} onChange={onChange} disabled={disabled} label="Cases in selected category" />}
       {cases.length > 0 && !matches.length && <p key={category} className="stitch-empty-category">No cases in this category.</p>}
       {uncategorized.length > 0 && (

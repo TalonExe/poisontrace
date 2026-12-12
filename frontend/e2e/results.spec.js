@@ -95,9 +95,8 @@ test("Dashboard shows pending execution and preserves configuration after a reje
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard/metadata");
-  await page
-    .getByRole("combobox", { name: "Mode", exact: true })
-    .selectOption("Clean");
+  await page.getByRole("combobox", { name: "Mode", exact: true }).click();
+  await page.getByRole("option", { name: "Clean", exact: true }).click();
   await page.getByRole("button", { name: "Run new experiment" }).click();
   await expect(
     page.getByText(
@@ -117,7 +116,7 @@ test("Dashboard shows pending execution and preserves configuration after a reje
   await expect(page).toHaveURL(/\/dashboard\/metadata$/);
   await expect(
     page.getByRole("combobox", { name: "Mode", exact: true }),
-  ).toHaveValue("Clean");
+  ).toHaveText("Clean");
   await expect(
     page.getByRole("button", { name: "Run new experiment" }),
   ).toBeEnabled();

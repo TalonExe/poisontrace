@@ -1,3 +1,4 @@
+import { Select as SdkSelect, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@ui-sdk/react/select";
 import React from "react";
 
 export function Icon({ name, size = 16 }) {
@@ -72,23 +73,22 @@ export function Icon({ name, size = 16 }) {
   );
 }
 
-export function Select({ label, value, onChange, options, disabled = false }) {
+export function Select({ label, value, onChange, options, disabled = false, "aria-describedby": describedBy }) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <div className="select-wrap">
-        <select
-          disabled={disabled}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          {options.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </select>
-        <Icon name="chevron" size={14} />
+    <SdkSelect disabled={disabled} value={value} onValueChange={onChange}>
+      <div className="field">
+        <SelectLabel>{label}</SelectLabel>
+        <SelectTrigger className="workspace-select-trigger" aria-describedby={describedBy}>
+          <SelectValue />
+        </SelectTrigger>
       </div>
-    </label>
+      <SelectContent>
+        {options.map(option => {
+          const [itemValue, itemLabel] = typeof option === "string" ? [option, option] : option;
+          return <SelectItem key={itemValue} value={itemValue}>{itemLabel}</SelectItem>;
+        })}
+      </SelectContent>
+    </SdkSelect>
   );
 }
 

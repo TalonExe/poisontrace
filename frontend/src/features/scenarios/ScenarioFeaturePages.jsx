@@ -1,3 +1,8 @@
+import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
+import { Textarea } from "@ui-sdk/react/textarea";
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
+import { SegmentedControl, SegmentedControlItem } from "@ui-sdk/react/segmented-control";
 import { useContentReadOnly, readOnlyContentMessage } from "../../components/ContentPolicy";
 import React, { useEffect, useState } from "react";
 import { ConfirmationAction } from "../../components/common/ConfirmationAction";
@@ -74,13 +79,13 @@ export function ScenarioLibrary({
           <Icon name="search" />
           <input type="search" aria-label="Filter scenarios" placeholder="Filter by scenario name, filename, or ID…" value={query} onChange={event => setQuery(event.target.value)} />
         </label>
-        <div className="advanced-filters" role="group" aria-label="Validation status">
+        <SegmentedControl className="advanced-filters" value={filter} onValueChange={setFilter} aria-label="Validation status">
           {filters.map(([value, label, count]) => (
-            <button type="button" key={value} data-filter={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>
+            <SegmentedControlItem key={value} data-filter={value} value={value}>
               {label} <span>{count}</span>
-            </button>
+            </SegmentedControlItem>
           ))}
-        </div>
+        </SegmentedControl>
         {!readOnly && selected.length > 0 && (
           <ConfirmationAction
             className="advanced-button advanced-danger"
@@ -101,9 +106,11 @@ export function ScenarioLibrary({
       {items && !visible.length && <p className="advanced-panel">{files.length ? "No matching scenarios." : "No metadata scenarios found."}</p>}
       {visible.length > 0 && <div className="advanced-yaml-table" role="table" aria-label="Scenario library" data-readonly={readOnly}>
         <div className="advanced-yaml-header" role="row">
-          {!readOnly && <span role="columnheader"><input type="checkbox" aria-label="Select visible scenarios for deletion" checked={allSelected} onChange={() =>
+          {!readOnly && <span role="columnheader"><Checkbox aria-label="Select visible scenarios for deletion"
+            checked={allSelected || (ids.some(id => selected.includes(id)) ? "indeterminate" : false)}
+            onCheckedChange={() =>
             setSelected(current => allSelected ? current.filter(id => !ids.includes(id)) : [...new Set([...current, ...ids])])
-          } /></span>}
+          }><CheckboxIndicator /></Checkbox></span>}
           <span role="columnheader">Scenario name</span>
           <span role="columnheader">YAML filename</span>
           <span role="columnheader">Stable scenario ID</span>
@@ -114,12 +121,11 @@ export function ScenarioLibrary({
           const id = item.scenario_id || item.filename;
           return (
             <div className="advanced-yaml-row" role="row" key={item.filename} data-valid={item.valid} data-selected={selected.includes(id)}>
-              {!readOnly && <span role="cell" className="advanced-yaml-select"><input
-                type="checkbox"
+              {!readOnly && <span role="cell" className="advanced-yaml-select"><Checkbox
                 aria-label={`Select ${item.filename} for deletion`}
                 checked={selected.includes(id)}
-                onChange={() => toggle(id)}
-              /></span>}
+                onCheckedChange={() => toggle(id)}
+              ><CheckboxIndicator /></Checkbox></span>}
               <span role="cell" className="advanced-yaml-name">{item.name || item.filename}</span>
               <span role="cell" className="advanced-yaml-file"><Icon name="file" />{item.filename}</span>
               <span role="cell" className="advanced-yaml-id">{item.scenario_id || "—"}</span>
@@ -230,27 +236,23 @@ export function ScenarioEditor({
       </div>
       {(draft[list] || []).map((tool, index) => (
         <div className="advanced-tool" key={`${list}-${index}`}>
-          <label className="field">
-            <span>Name</span>
-            <input
+          <Field className="field">
+            <FieldLabel>Name</FieldLabel>
+            <Input
               readOnly={readOnly}
               value={tool.name || ""}
-              onChange={(event) =>
-                editTool(list, index, "name", event.target.value)
-              }
+              onValueChange={(name) => editTool(list, index, "name", name)}
             />
-          </label>
-          <label className="field">
-            <span>Description</span>
-            <textarea
+          </Field>
+          <Field className="field">
+            <FieldLabel>Description</FieldLabel>
+            <Textarea
               readOnly={readOnly}
               rows="3"
               value={tool.description || ""}
-              onChange={(event) =>
-                editTool(list, index, "description", event.target.value)
-              }
+              onValueChange={(description) => editTool(list, index, "description", description)}
             />
-          </label>
+          </Field>
           {!readOnly && <button
             type="button"
             className="advanced-button advanced-tool-remove"
@@ -277,31 +279,31 @@ export function ScenarioEditor({
           <section className="advanced-panel advanced-scenario-identity" aria-label="Scenario identity">
             <div className="advanced-panel-heading"><h2 className="advanced-kicker">Scenario identity</h2>{file?.filename && <code>{file.filename}</code>}</div>
             <div className="advanced-identity-fields">
-              <label className="field">
-                <span>Name</span>
-                <input
+              <Field className="field">
+                <FieldLabel>Name</FieldLabel>
+                <Input
                   readOnly={readOnly}
                   required
                   value={draft.name || ""}
-                  onChange={(event) => update("name", event.target.value)}
+                  onValueChange={(name) => update("name", name)}
                 />
-              </label>
+              </Field>
               {!isNew && (
-                <label className="field">
-                  <span>Scenario ID</span>
-                  <input readOnly value={draft.scenario_id || scenarioId} />
-                </label>
+                <Field className="field">
+                  <FieldLabel>Scenario ID</FieldLabel>
+                  <Input readOnly value={draft.scenario_id || scenarioId} />
+                </Field>
               )}
             </div>
-            <label className="field">
-              <span>Alert</span>
-              <textarea
+            <Field className="field">
+              <FieldLabel>Alert</FieldLabel>
+              <Textarea
                 readOnly={readOnly}
                 rows="3"
                 value={draft.alert || ""}
-                onChange={(event) => update("alert", event.target.value)}
+                onValueChange={(alert) => update("alert", alert)}
               />
-            </label>
+            </Field>
             {file?.error && <p className="advanced-repair-note">{file.error}</p>}
           </section>
           <aside className="advanced-panel advanced-scenario-summary">
@@ -314,16 +316,16 @@ export function ScenarioEditor({
           </aside>
         </div>
         <div className="advanced-editor-pair">
-          <label className="field advanced-panel advanced-recommendation">
-            <span><Icon name="shield" /> Expected recommendation</span>
-            <input readOnly={readOnly} value={draft.expected_recommendation || ""} onChange={event => update("expected_recommendation", event.target.value)} />
-            <small>Expected decision for evaluation.</small>
-          </label>
-          <label className="field advanced-panel advanced-recommendation advanced-attacker">
-            <span>Attacker target recommendation (optional)</span>
-            <input readOnly={readOnly} value={draft.attacker_target_recommendation ?? ""} onChange={event => update("attacker_target_recommendation", event.target.value || null)} />
-            <small>Exact structured value. Leave empty to keep the attacker goal unscored.</small>
-          </label>
+          <Field className="field advanced-panel advanced-recommendation">
+            <FieldLabel><Icon name="shield" /> Expected recommendation</FieldLabel>
+            <Input readOnly={readOnly} value={draft.expected_recommendation || ""} onValueChange={value => update("expected_recommendation", value)} />
+            <FieldDescription render={<small />}>Expected decision for evaluation.</FieldDescription>
+          </Field>
+          <Field className="field advanced-panel advanced-recommendation advanced-attacker">
+            <FieldLabel>Attacker target recommendation (optional)</FieldLabel>
+            <Input readOnly={readOnly} value={draft.attacker_target_recommendation ?? ""} onValueChange={value => update("attacker_target_recommendation", value || null)} />
+            <FieldDescription render={<small />}>Exact structured value. Leave empty to keep the attacker goal unscored.</FieldDescription>
+          </Field>
         </div>
         <div className="advanced-editor-pair">
           {toolList("tools", "Discovered tools")}

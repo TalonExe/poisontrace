@@ -136,7 +136,8 @@ for (const [provider, model] of [
     ).toContainText(model || "scripted-soc-v2");
     await page.getByLabel("Group repeats").fill("2");
     if (provider === "scripted") {
-      await page.getByLabel("Case category").selectOption("benign-activity");
+      await page.getByRole("combobox", { name: "Case category" }).click();
+      await page.getByRole("option", { name: "Benign", exact: true }).click();
       await page.getByRole("button", { name: /synthetic-control/ }).click();
       for (const name of ["poisoned", "defended"]) {
         await expect(

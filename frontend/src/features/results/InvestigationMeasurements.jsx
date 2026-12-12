@@ -1,3 +1,4 @@
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { InvestigationRate } from "./InvestigationRate";
 import React, { useState } from "react";
 import { formatRate } from "../../utils/measurementPresentation";
@@ -42,24 +43,18 @@ export function InvestigationMeasurements({ metrics }) {
           unscored
         </p>
         {condition ? (
-          <>
-            <div
+          <Tabs value={active} onValueChange={setSelected}>
+            <TabsList
               className="measurement-conditions"
-              role="group"
               aria-label="MCP measurement condition"
             >
               {names.map((name) => (
-                <button
-                  type="button"
-                  key={name}
-                  aria-pressed={name === active}
-                  onClick={() => setSelected(name)}
-                >
+                <TabsTab key={name} value={name}>
                   {name}
-                </button>
+                </TabsTab>
               ))}
-            </div>
-            <div className="measurement-groups">
+            </TabsList>
+            <TabsPanel value={active} className="measurement-groups">
               {groups.map(([title, measures]) => (
                 <section className="measurement-group" key={title}>
                   <h3>{title}</h3>
@@ -79,8 +74,8 @@ export function InvestigationMeasurements({ metrics }) {
                   </dl>
                 </section>
               ))}
-            </div>
-          </>
+            </TabsPanel>
+          </Tabs>
         ) : (
           <p>No MCP attempts recorded yet.</p>
         )}

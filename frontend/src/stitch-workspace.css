@@ -146,7 +146,7 @@
   gap: 12px;
 }
 
-:is(.stitch-case-grid, .stitch-runtime-grid, .stitch-condition-grid) > * {
+:is(.stitch-case-grid, .stitch-runtime-grid, .stitch-condition-grid) > :is(button, div) {
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -161,7 +161,7 @@
   overflow-wrap: anywhere;
 }
 
-:is(.stitch-case-grid, .stitch-runtime-grid, .stitch-condition-grid) > button[aria-pressed="true"] {
+:is(.stitch-case-grid, .stitch-runtime-grid, .stitch-condition-grid) > button:is([aria-pressed="true"], [aria-checked="true"]) {
   border-color: var(--condition-ink, var(--ec-primary));
   box-shadow: inset 0 0 0 1px var(--condition-ink, var(--ec-primary));
 }
@@ -212,23 +212,18 @@
   color: var(--stitch-muted);
 }
 
-.stitch-runtime-grid > * {
+.stitch-runtime-grid > [data-slot="radio"],
+.stitch-condition-grid > :is([data-slot="radio"], [data-slot="checkbox"]) {
+  width: 100%;
+  height: auto;
+}
+
+.stitch-runtime-grid > :is(button, div) {
   min-height: 100px;
 }
 
 .stitch-condition-grid > button {
   min-height: 112px;
-  border-top: 2px solid var(--condition-ink);
-}
-
-.stitch-experiment .condition-schedule {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 0;
-  border: 0;
-}
-
-.stitch-experiment .condition-schedule label {
-  background: var(--stitch-tile);
   border-top: 2px solid var(--condition-ink);
 }
 
@@ -711,7 +706,6 @@
   .stitch-case-grid,
   .stitch-runtime-grid,
   .stitch-condition-grid,
-  .stitch-experiment .condition-schedule,
   .stitch-results .group-condition-cards {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -766,7 +760,7 @@
   color: var(--ec-danger);
 }
 
-.stitch-group-filters [aria-pressed="true"] {
+.stitch-group-filters :is([aria-pressed="true"], [aria-checked="true"]) {
   border-color: var(--ec-primary);
 }
 
@@ -908,11 +902,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.run-notification[data-dismissed="true"] {
-  display: none;
-  opacity: 0;
-}
-
 .run-notification-meter {
   position: relative;
   margin-top: 10px;
@@ -943,7 +932,6 @@
 @media (prefers-reduced-motion: no-preference) {
   :is(.stitch-mode, .stitch-results-nav) button,
   :is(.stitch-case-grid, .stitch-runtime-grid, .stitch-condition-grid) > button,
-  .stitch-experiment .condition-schedule label,
   .stitch-readiness,
   .stitch-results :is(.recorded-run, .campaign-toggle),
   .run-notification-badge {
@@ -958,16 +946,6 @@
 
   .stitch-results details[open]::details-content {
     animation: litmus-content-in 140ms ease-out;
-  }
-
-  .run-notification {
-    transition: opacity 140ms ease-out, display 140ms allow-discrete;
-  }
-
-  @starting-style {
-    .run-notification[data-dismissed="false"] {
-      opacity: 0;
-    }
   }
 
   .run-notification-meter::after {
@@ -992,10 +970,6 @@
     animation: litmus-notification-countdown var(--notification-dismissal-delay) linear forwards;
   }
 
-  .run-notification[data-dismissed="true"] .run-notification-countdown::after {
-    transform: scaleX(0);
-    animation: none;
-  }
 }
 
 @keyframes litmus-notification-countdown {

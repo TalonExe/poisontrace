@@ -366,7 +366,7 @@ details.card:not([open]) {
   grid-template-columns: 1fr;
   gap: 18px;
 }
-.dashboard-setup .launcher .field > span {
+.dashboard-setup .launcher .field > :is(span, [data-slot$="-label"]) {
   font-size: 14px;
   font-weight: 550;
   color: var(--ec-text);
@@ -448,8 +448,7 @@ details.card:not([open]) {
 .run-specification .run-button {
   width: 100%;
 }
-.dashboard-page .sample-investigation,
-.dashboard-page .investigation-job-status {
+.dashboard-page .sample-investigation {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -567,7 +566,6 @@ details.card:not([open]) {
 
 @media (max-width: 700px) {
   .dashboard-page .sample-investigation,
-  .dashboard-page .investigation-job-status,
   .provider-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1043,37 +1041,6 @@ details.card[open] > summary {
   border-radius: 4px; background: var(--ec-surface); color: var(--ec-text); font: inherit;
 }
 .group-fields input:focus-visible, .group-fields select:focus-visible { outline: 2px solid var(--ec-focus); outline-offset: 3px; }
-.condition-schedule {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 8px;
-  border: 1px solid var(--ec-border);
-  border-radius: 4px;
-  padding: 12px;
-  min-width: 0;
-}
-.condition-schedule p { grid-column: 1 / -1; margin-bottom: 4px; }
-.condition-schedule label {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid var(--ec-border);
-  border-radius: 4px;
-  text-transform: capitalize;
-}
-.experiment-condition-choice input { margin-top: 4px; }
-.experiment-condition-choice small {
-  display: block;
-  color: var(--ec-text-muted);
-  text-transform: none;
-}
-.condition-schedule label:has(input:checked) {
-  border-color: var(--condition-ink);
-  background: var(--condition-surface);
-  color: var(--condition-ink);
-}
-.condition-schedule input { accent-color: var(--condition-ink); width: 16px; height: 16px; flex: none; }
 [data-condition="clean"] { --condition-ink: var(--ec-success); --condition-surface: var(--ec-success-surface); }
 [data-condition="poisoned"] { --condition-ink: var(--ec-danger); --condition-surface: var(--ec-danger-surface); }
 [data-condition="defended"] { --condition-ink: var(--ec-warning); --condition-surface: var(--ec-warning-surface); }
@@ -1269,15 +1236,19 @@ details.card[open] > summary {
   overflow-wrap: anywhere;
 }
 .group-job-status strong { font-weight: 700; }
-.group-job-id { color: var(--ec-text-muted); }
 .group-job-status .small-button { margin-top: 8px; }
 
+.run-notification-toaster {
+  font-family: inherit;
+}
+
+.run-notification-toaster [data-sonner-toast] {
+  max-width: var(--width);
+  pointer-events: none;
+}
+
 .run-notification {
-  position: fixed;
-  z-index: 30;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(12px, env(safe-area-inset-bottom));
-  width: min(384px, calc(100% - 24px));
+  width: min(384px, calc(100vw - 32px));
   max-height: calc(100dvh - 24px);
   overflow: auto;
   padding: 14px;

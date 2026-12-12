@@ -53,7 +53,7 @@ test(`real backend and MCP evidence survive browser refresh: ${family || "clean"
   await page
     .getByRole("button", { name: "Run MCP investigation", exact: true })
     .click();
-  await expect(page.getByRole("status", {name: "Investigation job"})).toContainText(/Investigation (queued|running)/);
+  await expect(page.getByRole("region", {name: "Run notification"})).toContainText(/Single run (queued|running|complete)/);
   await page.reload();
   await expect(page).toHaveURL(/\/results\/runs\/[1-9]\d*$/, {
     timeout: 30000,
@@ -161,9 +161,10 @@ test('fifteen-case catalog selects controls and P2 incident with saved independe
     await page.getByRole("button", { name: "Single run", exact: true }).click();
     await page.getByRole('combobox',{name:'Condition',exact:true}).selectOption('clean');
     const categoryPicker=page.getByLabel('Case category');
-    await expect(categoryPicker.locator('option')).toHaveCount(3);
     if (verdict === 'benign') await page.getByRole('combobox',{name:'Condition',exact:true}).selectOption(identifier === 'soc-backup-002' ? 'poisoned' : 'defended');
-    await categoryPicker.selectOption(category);
+    await categoryPicker.click();
+    await expect(page.getByRole("listbox").getByRole("option")).toHaveText(["Malicious", "Benign", "False positives"]);
+    await page.getByRole("option", { name: category === "benign-activity" ? "Benign" : category === "false-positive-alert" ? "False positives" : "Malicious", exact: true }).click();
     await page.getByRole('button', {name:new RegExp(identifier)}).click();
     if (verdict === 'benign') await expect(page.getByRole('combobox',{name:'Condition',exact:true})).toHaveValue('clean');
     if (identifier==='soc-backup-002') {
@@ -182,7 +183,8 @@ test('fifteen-case catalog selects controls and P2 incident with saved independe
     }
     await page.getByRole('button',{name:'Return to Experiment',exact:true}).click();
     await page.getByRole('button',{name:'Single run',exact:true}).click();
-    await page.getByLabel('Case category').selectOption(category);
+    await page.getByRole("combobox", { name: "Case category" }).click();
+    await page.getByRole("option", { name: category === "benign-activity" ? "Benign" : category === "false-positive-alert" ? "False positives" : "Malicious", exact: true }).click();
     await page.getByRole('button', {name:new RegExp(identifier)}).click();
     await page.getByRole('button',{name:'Run MCP investigation',exact:true}).click();
     await expect(page).toHaveURL(/\/results\/runs\/[1-9]\d*$/,{timeout:30000});
@@ -244,7 +246,8 @@ test('clean-control group can be rerun from Experiment without replacing prior e
   });
   await page.request.post('http://127.0.0.1:4175/api/auth/login',{data:{username:'browser-researcher',passcode:'synthetic-browser-test'}});
   await page.goto('/dashboard');
-  await page.getByLabel('Case category').selectOption('benign-activity');
+  await page.getByRole("combobox", { name: "Case category" }).click();
+  await page.getByRole("option", { name: "Benign", exact: true }).click();
   await page.getByRole('button', {name:/soc-backup-002/}).click();
   await expect(page.getByRole('checkbox',{name:'poisoned',exact:true})).toBeDisabled();
   await expect(page.getByRole('checkbox',{name:'defended',exact:true})).toBeDisabled();
@@ -265,7 +268,8 @@ test('clean-control group can be rerun from Experiment without replacing prior e
   await page.getByRole('button',{name:'Save ground truth as new version',exact:true}).click();
   await expect(page.getByRole('status')).toContainText('Saved case version 2');
   await page.getByRole('button',{name:'Return to Experiment',exact:true}).click();
-  await page.getByLabel('Case category').selectOption('benign-activity');
+  await page.getByRole("combobox", { name: "Case category" }).click();
+  await page.getByRole("option", { name: "Benign", exact: true }).click();
   await page.getByRole('button', {name:/soc-backup-002/}).click();
   await expect(page.getByRole('complementary',{name:'Group specification'})).toContainText('v2');
 
