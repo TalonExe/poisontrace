@@ -635,9 +635,6 @@ export function ExperimentDashboard({
                     {running ? "In progress" : singleLaunchDisabled ? "Setup required" : "Ready"}
                   </span>}
                 </h2>
-                <p className="specification-intro">
-                  {investigation ? "Read-only MCP investigation" : "Review the input, model and policy before you run."}
-                </p>
                 <dl className="specification-list">
                   {!investigation && <div>
                     <dt>Configuration</dt>
