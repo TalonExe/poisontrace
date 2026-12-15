@@ -1,6 +1,7 @@
+import { Button } from "@ui-sdk/react/button";
 import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
-import { PasswordInput, PasswordInputControl } from "@ui-sdk/react/password-input";
+import { PasswordInput, PasswordInputControl, PasswordInputToggle } from "@ui-sdk/react/password-input";
 import React, { useState } from "react";
 import { Icon } from "../components/common/Ui";
 
@@ -25,7 +26,7 @@ export function LoginPage({ auth, onAuthenticated, notice }) {
     <main className="login-shell">
       <div className="login-panel">
         <div className="login-brand">
-          <span className="logo">P</span>
+          <span className="login-mark"><Icon name="experiment" size={22} /></span>
           <div>
             <strong>Litmus</strong>
             <small>Evidence dashboard</small>
@@ -33,7 +34,6 @@ export function LoginPage({ auth, onAuthenticated, notice }) {
         </div>
         <div className="login-copy">
           <h1>Sign in to Litmus</h1>
-          <p>Use your account to access the synthetic research workspace.</p>
         </div>
         <form className="login-form" onSubmit={submit}>
           {notice && <p role="status">{notice}</p>}
@@ -49,8 +49,9 @@ export function LoginPage({ auth, onAuthenticated, notice }) {
           </Field>
           <Field className="field">
             <FieldLabel>Passcode</FieldLabel>
-            <PasswordInput value={passcode} onValueChange={setPasscode} required>
+            <PasswordInput className="login-passcode" value={passcode} onValueChange={setPasscode} required>
               <PasswordInputControl autoComplete="current-password" placeholder="Enter your passcode" />
+              <PasswordInputToggle className="login-passcode-toggle" aria-label="Show password" />
             </PasswordInput>
           </Field>
           {status === "invalid" && (
@@ -58,19 +59,15 @@ export function LoginPage({ auth, onAuthenticated, notice }) {
               {error}
             </p>
           )}
-          <button
-            className="run-button login-button"
+          <Button
+            type="submit"
+            className="login-button"
             disabled={status === "loading"}
           >
-            {status === "loading" ? "Checking access…" : "Sign in"}{" "}
-            <Icon name="arrow" size={14} />
-          </button>
+            {status === "loading" ? "Checking access…" : "Sign in"}
+          </Button>
         </form>
-        <p className="demo-note">Synthetic research workspace. Ask your administrator for account details.</p>
       </div>
-      <footer>
-        <span>Litmus</span>
-      </footer>
     </main>
   );
 }

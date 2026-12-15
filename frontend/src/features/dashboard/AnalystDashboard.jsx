@@ -110,7 +110,7 @@ export function AnalystDashboard({ runner, onNavigate, ...navigation }) {
     <main className="app-shell analyst-dashboard">
       <Sidebar active="activity" {...navigation} />
       <section className="welcome activity-heading">
-        <div><h1>Analyst dashboard</h1><p>Your investigation activity · {timezone}</p></div>
+        <div><h1>Analyst dashboard</h1></div>
       </section>
       <div className="activity-controls" role="group" aria-label="Reporting period">
         <SegmentedControl className="activity-period-mode" aria-label="Period length" value={mode}
